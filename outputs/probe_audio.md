@@ -1,77 +1,74 @@
 # audio probe
 
 ## remotion/public/voiceover.mp3
--rw------- 1 runner runner 106992 Nov 28 23:11 remotion/public/voiceover.mp3
+-rw------- 1 runner runner 99216 Nov 28 23:14 remotion/public/voiceover.mp3
 format_name=mp3
-duration=17.832000
+duration=16.536000
 bit_rate=48000
 
 ## remotion/public/bg_music.wav
--rw-r--r-- 1 runner runner 1728044 Nov 28 23:10 remotion/public/bg_music.wav
+-rw-r--r-- 1 runner runner 1728044 Nov 28 23:14 remotion/public/bg_music.wav
 format_name=wav
 duration=18.000000
 bit_rate=768019
 
 ## remotion/public/captions.json
--rw-r--r-- 1 runner runner 3119 Nov 28 23:08 remotion/public/captions.json
+-rw-r--r-- 1 runner runner 2642 Nov 28 23:14 remotion/public/captions.json
 [
   {
-    "text": "How",
-    "startMs": 84,
-    "endMs": 147
-  },
-  {
-    "text": "does",
-    "startMs": 158,
-    "endMs": 242
+    "text": "Inside",
+    "startMs": 87,
+    "endMs": 457
   },
   {
     "text": "a",
-    "startMs": 242,
-    "endMs": 284
-  },
-  {
-    "text": "chip",
-    "startMs": 294,
-    "endMs": 557
-  },
-  {
-    "text": "make",
-    "startMs": 567,
-    "endMs": 714
+    "startMs": 476,
+    "endMs": 522
   },
   {
     "text": "five",
-    "startMs": 714,
-    "endMs": 1176
+    "startMs": 541,
+    "endMs": 782
   },
   {
-  
+    "text": "gigahertz",
+    "startMs": 800,
+    "endMs": 1217
+  },
+  {
+    "text": "silicon",
+    "startMs": 1226,
+    "endMs": 1559
+  },
+  {
+    "text": "brain",
+    "startMs": 1578,
+    "endMs": 
 
 ## manifest
 {
-  "status": "sfx-only",
+  "status": "complete",
   "episode": "ep01",
   "title": "5 Billion Decisions Per Second",
   "voice": "en-US-AndrewMultilingualNeural",
-  "text": "Inside a five gigahertz silicon brain. Five billion clock ticks every second, each one doing work. Each tick: fetch the instruction, decode what it means, execute it. Fetch. Decode. Execute. Not magic, just timing. Follow for how the world actually works.",
-  "voice_seconds": 16.8,
+  "text": "Inside a five gigahertz silicon brain. Five billion clock ticks every second, each one doing work. Each tick does three things: fetch, decode, execute. Fetch. Decode. Execute. Not magic, just timing. Follow for how the world actually works.",
+  "voice_seconds": 16.536,
   "scenes": {
     "hook": {
       "from": 0,
-      "duration": 106
+      "duration": 93
     },
     "clock": {
-      "from": 106,
-      "duration": 146
+      "from": 93,
+      "duration": 155
     },
     "pipeline": {
-      "from": 252,
-      "duration": 151
+      "from": 248,
+      "duration": 149
     },
     "outro": {
-      "from": 403,
-      "duration": 137
+      "from": 397,
+      "duration": 143
     }
   },
   "artefacts": {
@@ -92,6 +89,31 @@ bit_rate=768019
       "file": "pop.wav",
       "scene": "clock/pipeline"
     },
-    "voiceover": null
-  }
-}
+    "voiceover": {
+      "voice": "en-US-GuyNeural",
+      "seconds": 16.536,
+      "effective_words_per_second": 2.298,
+      "reused": false,
+      "text": "Inside a five gigahertz silicon brain. Five billion clock ticks every second, each one doing work. Each tick does three things: fetch, decode, execute. Fetch. Decode. Execute. Not magic, just timing. Follow for how the world actually works.",
+      "rate": "+35%",
+      "attempts": [
+        {
+          "voice": "en-US-GuyNeural",
+          "rate": "+12%",
+          "seconds": 19.92,
+          "words": 38,
+          "bytes": 119520,
+          "words_list": [
+            {
+              "text": "Inside",
+              "startMs": 95,
+              "endMs": 541
+            },
+            {
+              "text": "a",
+              "startMs": 563,
+              "endMs": 619
+            },
+            {
+              "text": "five",
+              "startMs"
