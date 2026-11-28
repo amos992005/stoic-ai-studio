@@ -1,0 +1,7 @@
+edge-tts 7.3.1 · probing 5 request shapes
+  ERROR pipeline: word boundary + rate         0 bytes   0 words — NoAudioReceived: No audio was received. Please verify that your parameters are correct. [edge_tts.exceptions.NoAudioReceived: No audio was received. Please verify that your parameters are correct.]
+  AUDIO v1 shape: sentence boundary        15552 bytes   0 words
+  ERROR word boundary, no rate                 0 bytes   0 words — NoAudioReceived: No audio was received. Please verify that your parameters are correct. [edge_tts.exceptions.NoAudioReceived: No audio was received. Please verify that your parameters are correct.]
+  AUDIO other voice, word boundary         17280 bytes   5 words
+  AUDIO plain voice, word boundary         17136 bytes   5 words
+wrote outputs/tts_doctor.md
