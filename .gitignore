@@ -21,8 +21,11 @@ venv/
 # reel and its report so the branch always carries the current deliverable.
 outputs/*
 !outputs/.gitkeep
-# Voiceover is synthesised in CI (and is a ~14 s MP3, not a source asset).
+# The voiceover is synthesised in CI (a ~17 s MP3, not a source asset).
 remotion/public/voiceover.mp3
+# captions.json, <episode>_plan.json and src/episodes/*.timing.ts are generated
+# too, but they are small, they document what was spoken and when, and the
+# composition builds from them offline — so the workflow commits them.
 
 # ---- Editor / OS noise ----
 .DS_Store

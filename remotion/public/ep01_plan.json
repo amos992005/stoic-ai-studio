@@ -1,0 +1,53 @@
+{
+  "episode": "ep01",
+  "slug": "cpu_clock",
+  "title": "5 Billion Decisions Per Second",
+  "niche": "Tech & Engineering Explained",
+  "composition": "Ep01CpuClock",
+  "output": "outputs/ep01_cpu_clock.mp4",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationInFrames": 540,
+  "durationSeconds": 18.0,
+  "voiceSeconds": 16.8,
+  "wordCount": 0,
+  "captionSpanMs": null,
+  "scenes": {
+    "hook": {
+      "from": 0,
+      "duration": 106
+    },
+    "clock": {
+      "from": 106,
+      "duration": 146
+    },
+    "pipeline": {
+      "from": 252,
+      "duration": 151
+    },
+    "outro": {
+      "from": 403,
+      "duration": 137
+    }
+  },
+  "audio": {
+    "sample_rate": 48000,
+    "bg_music": {
+      "file": "bg_music.wav",
+      "seconds": 18.0,
+      "role": "ambient bed under the voiceover at 0.12",
+      "peak": 0.52,
+      "clipped_samples": 0
+    },
+    "whoosh": {
+      "file": "whoosh.wav",
+      "scene": "hook"
+    },
+    "pop": {
+      "file": "pop.wav",
+      "scene": "clock/pipeline"
+    },
+    "voiceover": null
+  }
+}

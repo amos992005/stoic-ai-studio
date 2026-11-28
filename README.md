@@ -1,105 +1,129 @@
-# Stoic — Demo Reel
+# Stoic — Tech & Engineering Explained
 
-A code-first motion-graphics pipeline. One 15-second vertical reel, built
-entirely from code and rendered on a CPU in GitHub Actions.
+A code-first motion-graphics pipeline for a vertical video series. Every frame
+and every sample is generated from code and rendered on a CPU in GitHub
+Actions.
 
 ```
-edge-tts  ──►  public/voiceover.mp3 ─┐
-numpy     ──►  public/*.wav (SFX)    ├──►  Remotion (React/TS)  ──►  outputs/demo_reel.mp4
-                                     │        1080x1920 · 30fps · 450 frames
+scripts/episodes.py          the plan: script, beats, length, output
+        │
+        ├──► edge-tts ──► public/voiceover.mp3 ─┐
+        │    └─ WordBoundary ──► public/captions.json
+        ├──► numpy/scipy ──► public/bg_music.wav, whoosh.wav, pop.wav
+        └──► src/episodes/ep01.timing.ts (scene frame boundaries)
+                                        │
+                              Remotion (React/TS) ──► outputs/ep01_cpu_clock.mp4
+                                        1080x1920 · 30fps · 540 frames
 ```
 
-No GPU. No Kaggle. No model weights. The render is a Node build plus a headless
-Chrome rasterising CSS, which means it runs anywhere `ubuntu-latest` runs, in
-about ten minutes, for free.
+No GPU, no Kaggle, no model weights. The render is a Node build plus headless
+Chrome rasterising CSS.
 
-## The deliverable
+## Episode 01 — "5 Billion Decisions Per Second"
 
-`outputs/demo_reel.mp4` — 1080x1920, 30 fps, 450 frames (15.000 s), h264
-`yuv420p` with AAC audio, vertical 9:16, phone-safe.
+`outputs/ep01_cpu_clock.mp4` · 1080x1920 · 30 fps · 540 frames (18.000 s) ·
+h264 `yuv420p` + AAC.
 
-Four scenes, tiled with no gaps:
+| Scene | What happens |
+|-------|--------------|
+| 1 · Hook | The number counts to **5** while "BILLION" lands under it; circuit traces route themselves in behind, with packets running along them |
+| 2 · Clock | A genuinely periodic square wave scrolls past a "now" marker while a **5.0 GHz** meter climbs; the trace and the meter run off one clock, so they cannot disagree |
+| 3 · Pipeline | Fetch → Decode → Execute stacked vertically, data packets travelling the spine and lighting each stage as they arrive |
+| 4 · Outro | "FOLLOW FOR HOW THE WORLD ACTUALLY WORKS", pulsing and slowing as the reel settles |
 
-| Scene | Frames | Time | What happens |
-|-------|--------|------|--------------|
-| 1 · Hook | 0–104 | 0.0–3.5 s | Dark luxury gradient, perspective grid that scrolls and glows, kinetic type springing in word by word, `whoosh.wav` on the cut |
-| 2 · Number | 105–224 | 3.5–7.5 s | Glassmorphism card rises, a big numeral counts up on a decelerating spring, four chart bars grow in sequence, `pop.wav` as the count lands |
-| 3 · Callout | 225–344 | 7.5–11.5 s | Hard split screen: NOISE left, SIGNAL right with a specular sweep; three badges slide in on their own springs |
-| 4 · Outro | 345–449 | 11.5–15.0 s | CTA slam-in, pulsing glow on a 24-frame beat with expanding rings, `riser.wav` underneath |
+Under it all: a word-by-word kinetic caption overlay synced to edge-tts's own
+word timings, voiceover at full level, an 84 BPM ambient bed at 0.12, and
+whoosh/pop accents on the cuts and stage entries.
 
-The voiceover spans the full timeline and eases out over the last 20 frames so
-the reel never ends on a clipped word.
+## How the pieces fit
+
+**`scripts/episodes.py`** is the single source of truth. It holds the script,
+the beat map, the target voice length and the viewport. Because it *generates*
+`remotion/src/episodes/<id>.timing.ts`, the composition's scene boundaries and
+the pipeline's expectations cannot drift apart — the last render fails loudly
+if they do.
+
+**Voice fitting.** The reel is a fixed 18 s; the voice has to fill 16–17 s of
+it or the ending is dead air. `generate_audio.py` synthesises at the first rate
+candidate, measures the result, and either accepts it, tries the next
+candidate, or computes the exact rate needed and retries — then re-synthesises
+the winner so the file on disk matches the captions exactly.
+
+**Captions.** edge-tts is asked for `boundary="WordBoundary"`, which makes it
+emit one event per spoken word with a 100 ns-tick offset and duration.
+`SubMaker` turns those into cues, and the cues are written to
+`public/captions.json` as `{text, startMs, endMs}`. The overlay converts
+milliseconds to frames and highlights the word whose start has passed — no
+re-alignment, no estimation.
+
+**The music bed.** Three sine partials on A1 with independent detune LFOs, an
+84 BPM kick-and-tick pulse, and band-passed noise swelling underneath. Written
+at a peak of 0.52 with zero clipped samples, because it is mixed at 12% under a
+voice and Chrome does not limit.
 
 ## Layout
 
 ```
-remotion/                   Remotion v4 project (React + TypeScript)
+remotion/
   src/
-    index.ts                registerRoot — the file CI names on the CLI
-    Root.tsx                <Composition id="DemoReel"> 1080x1920 @30fps, 450f
-    DemoReel.tsx            scene <Sequence>s, <Audio> cues, transitions
-    theme.ts                timeline contract, palette, copy
-    fonts.ts                vendored Anton + Inter, loaded via delayRender
-    scenes/                 SceneHook · SceneMetric · SceneHighlight · SceneCta
-    components/             Backdrop · Grid · GlassCard · GlowOrb
-  public/
-    fonts/                  Anton-Regular.ttf, Inter-Variable.ttf (committed)
-    whoosh.wav pop.wav riser.wav   generated by scripts/generate_audio.py
-    audio_manifest.json     what was generated, so CI can verify it
+    index.ts                 registerRoot — the file CI names on the CLI
+    Root.tsx                 compositions: DemoReel (v1), Ep01CpuClock (v2)
+    Ep01CpuClock.tsx         scenes + captions + the audio mix
+    scenes/Ep01*.tsx         hook · clock · pipeline · outro
+    components/
+      KineticCaptions.tsx    word-by-word overlay, reads captions.json
+      CircuitTraces.tsx      glowing PCB traces with travelling pulses
+      Backdrop · Grid · GlassCard · GlowOrb
+    episodes/ep01.timing.ts  GENERATED scene boundaries
+  public/                    fonts, SFX, bg_music, captions, plan
 scripts/
-  generate_audio.py         edge-tts voiceover + procedural SFX
-  check_reel.py             ffprobe gate for the audio and the rendered reel
-  render_setup.sh           npm ci + Chrome Headless Shell + typecheck
-.github/workflows/
-  render-video.yml          the whole pipeline, CPU only
-outputs/
-  demo_reel.mp4             the deliverable (committed by CI)
-  demo_reel_report.json     its measured properties
+  episodes.py                the episode plan + timing maths + TS generation
+  generate_audio.py          voiceover, captions, music, SFX
+  check_reel.py              ffprobe + caption + source gates
+  render_setup.sh            npm ci + Chrome Headless Shell + typecheck
 ```
 
-## Running it locally
+## Running it
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-bash scripts/render_setup.sh          # npm ci + browser + typecheck
-python scripts/generate_audio.py      # needs outbound access for edge-tts
-python scripts/check_reel.py --audio-only
+bash scripts/render_setup.sh
+python scripts/generate_audio.py --episode ep01     # needs network
+python scripts/check_reel.py --episode ep01 --audio-only
 
 cd remotion
-npx remotion render src/index.ts DemoReel ../outputs/demo_reel.mp4 \
+npx remotion render src/index.ts Ep01CpuClock ../outputs/ep01_cpu_clock.mp4 \
   --browser=chrome-headless-shell --codec=h264 --pixel-format=yuv420p
 cd ..
-python scripts/check_reel.py
+python scripts/check_reel.py --episode ep01
 ```
 
-`python scripts/generate_audio.py --sfx-only` builds the sound effects without
-the voiceover, for working offline on visuals. CI always runs the full path: a
-failed voiceover fails the job, because a silent reel should never ship.
+`--sfx-only` builds the music and SFX without the voice, for working offline on
+visuals. CI always runs the full path: a failed voiceover fails the job.
 
-## Why the checks exist
+## What the gates check
 
-The render is the expensive part, so the cheap failure modes are caught first:
+Before the render (seconds, not minutes):
 
-* **Before rendering** — `--audio-only` verifies the MP3 header, its duration
-  (8.0–15.5 s), its loudness, and that each WAV is real RIFF/WAVE. A truncated
-  edge-tts stream is rejected here in seconds.
-* **After rendering** — `check_reel.py` measures the file with ffprobe: h264,
-  `yuv420p`, 1080x1920, ~30 fps, ~450 frames, an AAC stream at least 13.5 s
-  long, a duration within 0.35 s of 15.0, and a mean volume above −38 dB. It
-  also looks at the audio stream's size and header, so a muxed-but-silent reel
-  cannot pass.
+- the MP3 is a real MPEG bitstream, audible, and inside the episode's window
+- the voice is not longer than the timeline
+- `captions.json` is `{text, startMs, endMs}`, ordered, non-overlapping per
+  word, **word-for-word identical to the script**, and spanning the voiceover
+- the music bed is a valid WAV, has zero clipped samples, and is long enough
+- the generated timing tiles the timeline with no gaps, and every scene is
+  long enough to read
+- no scene component references the global timeline (the v1 bug: a scene that
+  subtracts its start frame twice renders empty and still "succeeds")
+- the composition mixes `bg_music` at 0.12 and cues every SFX
 
-Both gates are in the workflow, and the reel is only committed if they pass.
+After the render: h264 / `yuv420p` / 1080x1920 / ~30 fps / ~540 frames /
+AAC / duration within 0.5 s of 18.0 / mean volume above −38 dB.
 
-## Editing the reel
+## Adding an episode
 
-* **Timings and copy** live in `remotion/src/theme.ts`. The scene boundaries
-  are a single source of truth; `check_reel.py` will catch a composition whose
-  duration no longer matches 450 frames.
-* **Script** lives in `scripts/generate_audio.py` (`VOICEOVER`). It is kept
-  under ~300 characters so it fits the 15-second timeline at `+10%` rate.
-* **Look** — palette in `theme.ts`, per-scene animation in `scenes/`.
-
-Preview while editing with `cd remotion && npx remotion studio src/index.ts`.
+Add an entry to `EPISODES` in `scripts/episodes.py`, write its scenes, and
+register the composition in `Root.tsx`. Nothing else in the pipeline hard-codes
+an episode: the workflow selects one by id and reads its length, composition
+and output path from the plan.

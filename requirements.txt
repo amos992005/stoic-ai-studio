@@ -1,9 +1,9 @@
 # Python dependencies for the motion-graphics pipeline (CPU only).
 #
 # There is no GPU path in this repository: the video is rendered by Remotion
-# (a React/TypeScript renderer) and the audio is edge-tts plus procedural
-# numpy/scipy synthesis. These are only needed by scripts/generate_audio.py
-# and scripts/check_reel.py.
+# (React/TypeScript) and the audio is edge-tts plus procedural numpy/scipy
+# synthesis. Needed by scripts/generate_audio.py, scripts/check_reel.py and the
+# episode plan in scripts/episodes.py.
 edge-tts>=6.1.9
 numpy>=1.26
 scipy>=1.11

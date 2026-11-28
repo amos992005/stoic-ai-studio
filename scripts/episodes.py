@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""
+The episode plan: one definition, shared by every stage of the pipeline.
+
+Three stages need to agree about an episode and they run in different
+languages and different processes:
+
+* ``generate_audio.py`` needs the script, the target length and the beat map
+  (which words belong to which scene) to synthesise and to write captions.
+* The Remotion composition needs scene frame boundaries and the duration, as
+  TypeScript constants it can typecheck.
+* ``check_reel.py`` needs the expected duration, dimensions and caption count
+  to verify what actually got rendered.
+
+Keeping that in one Python module, and *generating* the TypeScript from it, is
+what stops the three drifting apart. The generated file is checked into git so
+the composition always builds even if the audio step is skipped.
+
+Add an episode by adding an entry to ``EPISODES``; nothing else hard-codes a
+video's length.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Sequence
+
+ROOT = Path(__file__).resolve().parent.parent
+PUBLIC = ROOT / "remotion" / "public"
+SRC = ROOT / "remotion" / "src"
+
+FPS = 30
+WIDTH = 1080
+HEIGHT = 1920
+
+# --------------------------------------------------------------------------- #
+# Episode definitions
+# --------------------------------------------------------------------------- #
+
+EPISODES: Dict[str, Dict[str, Any]] = {
+    "ep01": {
+        "id": "ep01",
+        "slug": "cpu_clock",
+        "title": "5 Billion Decisions Per Second",
+        "niche": "Tech & Engineering Explained",
+        "composition": "Ep01CpuClock",
+        "output": "outputs/ep01_cpu_clock.mp4",
+        # 18.0 s at 30 fps. Fixed: the voice is fitted to this, not the other
+        # way round, so every episode has the same shape for the platform.
+        "durationInFrames": 540,
+        "fps": FPS,
+        "width": WIDTH,
+        "height": HEIGHT,
+        # ~45 words. At the measured delivery rate of ~2.69 words/s this lands
+        # near 16.8 s, leaving the tail for the outro music instead of dead air.
+        "voiceover": (
+            "How does a chip make five billion decisions every second? "
+            "A clock ticks five billion times. "
+            "Each tick: fetch the instruction, decode what it means, execute it. "
+            "Fetch. Decode. Execute. "
+            "Not magic, just timing. "
+            "That is five gigahertz. "
+            "Follow for how the world actually works."
+        ),
+        "voice": "en-US-AndrewMultilingualNeural",
+        #: Voiceover must land in this window; the audio stage re-synthesises
+        #: at a different rate until it does.
+        "voice_window_s": (15.9, 17.6),
+        "target_voice_s": 16.8,
+        # Speeding the voice up makes it *shorter*; slowing it down makes it
+        # longer. The list spans both directions so the fitter can always reach
+        # the window, and starts at the rate that measured closest.
+        "rate_candidates": ["+10%", "+6%", "+14%", "+2%", "+18%", "+0%", "-4%"],
+        #: Where each scene starts, as a fraction of the *voice* duration, so
+        #: the visuals stay locked to what is being said even when the voice
+        #: comes back a second long or short.
+        "beats": {
+            "hook": 0.0,
+            "clock": 0.21,
+            "pipeline": 0.50,
+            "outro": 0.80,
+        },
+        #: Words that mark the start of a beat, used to snap the cuts onto the
+        #: narration instead of trusting the fractions alone.
+        "beat_anchors": {
+            "clock": "clock",
+            "pipeline": "fetch",
+            "outro": "follow",
+        },
+        "scene_names": ["hook", "clock", "pipeline", "outro"],
+    },
+}
+
+
+def get(episode_id: str) -> Dict[str, Any]:
+    """Look up an episode plan, with a helpful error when the id is wrong."""
+    try:
+        return EPISODES[episode_id]
+    except KeyError:
+        known = ", ".join(sorted(EPISODES))
+        raise SystemExit(f"unknown episode {episode_id!r} (known: {known})") from None
+
+
+# --------------------------------------------------------------------------- #
+# Timing
+# --------------------------------------------------------------------------- #
+
+
+def frame_of_ms(ms: float, fps: int = FPS) -> int:
+    return int(round(ms / 1000.0 * fps))
+
+
+def resolve_scene_frames(
+    plan: Dict[str, Any],
+    voice_seconds: float,
+    captions: Sequence[Dict[str, Any]] | None = None,
+) -> Dict[str, Dict[str, int]]:
+    """
+    Turn the beat map into integer frame boundaries that tile the timeline.
+
+    Two levels of anchoring:
+
+    1. Each beat's *fraction* of the voice duration is computed from the plan.
+    2. If captions are available and the plan names an anchor word for that
+       beat, the cut is snapped to that word's start. A cut that lands on the
+       word being said feels deliberate; one that lands mid-word feels broken.
+       Snapping is limited to a small window so the anchors cannot reorder the
+       scenes.
+
+    The last scene always runs to the end of the timeline, so any tail after
+    the voiceover belongs to the outro.
+    """
+    names: List[str] = list(plan["scene_names"])
+    total = int(plan["durationInFrames"])
+    fps = int(plan.get("fps", FPS))
+    beats: Dict[str, float] = plan["beats"]
+    anchors: Dict[str, str] = plan.get("beat_anchors", {})
+
+    starts: Dict[str, int] = {}
+    for name in names:
+        fraction = float(beats[name])
+        frame = int(round(fraction * voice_seconds * fps))
+        if captions and name in anchors:
+            frame = _snap_to_anchor(frame, anchors[name], captions, fps)
+        starts[name] = frame
+
+    # Enforce order and a minimum scene length, so a bad anchor or a very
+    # short voice cannot produce a zero-length or overlapping scene.
+    minimum = int(1.6 * fps)
+    for index in range(1, len(names)):
+        previous = starts[names[index - 1]]
+        starts[names[index]] = max(starts[names[index]], previous + minimum)
+    starts[names[0]] = 0
+
+    # Trim the last scene if the earlier ones pushed past the timeline.
+    over = starts[names[-1]] - (total - minimum)
+    if over > 0:
+        # Pull the beats back proportionally rather than clipping the outro.
+        scale = (total - minimum) / max(starts[names[-1]], 1)
+        for name in names[1:]:
+            starts[name] = int(starts[name] * scale)
+        for index in range(1, len(names)):
+            starts[names[index]] = max(starts[names[index]],
+                                       starts[names[index - 1]] + minimum)
+
+    scenes: Dict[str, Dict[str, int]] = {}
+    for index, name in enumerate(names):
+        start = starts[name] if index else 0
+        end = starts[names[index + 1]] if index + 1 < len(names) else total
+        scenes[name] = {"from": start, "duration": end - start}
+    return scenes
+
+
+def _snap_to_anchor(frame: int, word: str, captions: Sequence[Dict[str, Any]],
+                    fps: int, window_s: float = 0.45) -> int:
+    """Move ``frame`` onto the start of ``word`` if it is close enough."""
+    needle = word.lower().strip(".,:;!?")
+    limit = int(window_s * fps)
+    best = None
+    for caption in captions:
+        text = str(caption.get("text", "")).lower().strip(".,:;!?")
+        if text != needle:
+            continue
+        candidate = frame_of_ms(float(caption["startMs"]), fps)
+        if abs(candidate - frame) <= limit:
+            best = candidate if best is None or abs(candidate - frame) < abs(best - frame) else best
+    return frame if best is None else best
+
+
+# --------------------------------------------------------------------------- #
+# Artefacts written for the other stages
+# --------------------------------------------------------------------------- #
+
+
+def timing_path(episode_id: str) -> Path:
+    return SRC / "episodes" / f"{episode_id}.timing.ts"
+
+
+def plan_path(episode_id: str) -> Path:
+    return PUBLIC / f"{episode_id}_plan.json"
+
+
+def write_timing_module(
+    plan: Dict[str, Any],
+    voice_seconds: float,
+    scenes: Dict[str, Dict[str, int]],
+    word_count: int,
+) -> Path:
+    """
+    Write the TypeScript constants the composition imports.
+
+    Generated rather than hand-written: the scene boundaries depend on the
+    measured length of the voiceover, which only exists after synthesis. The
+    file is committed so `tsc` and the bundler work without running Python
+    first, and ``check_reel.py`` asserts it still matches the plan.
+    """
+    lines = [
+        "/**",
+        " * GENERATED by scripts/episodes.py — do not edit by hand.",
+        f" * Episode: {plan['id']} · {plan['title']}",
+        " *",
+        " * Regenerated by scripts/generate_audio.py after the voiceover is",
+        " * measured, so the cuts follow the narration rather than the clock.",
+        " */",
+        "",
+        f"export const VOICE_SECONDS = {voice_seconds:.3f};",
+        f"export const WORD_COUNT = {word_count};",
+        "",
+        "export const EPISODE_SCENES = {",
+    ]
+    for name in plan["scene_names"]:
+        entry = scenes[name]
+        lines.append(
+            f"  {name}: {{ from: {entry['from']}, duration: {entry['duration']} }},")
+    lines += ["} as const;", "", "export type EpisodeSceneName = keyof typeof EPISODE_SCENES;", ""]
+
+    path = timing_path(plan["id"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def write_plan_json(
+    plan: Dict[str, Any],
+    voice_seconds: float,
+    scenes: Dict[str, Dict[str, int]],
+    captions: Sequence[Dict[str, Any]],
+    audio: Dict[str, Any],
+) -> Path:
+    """Write the human- and CI-readable record of what the audio stage did."""
+    payload = {
+        "episode": plan["id"],
+        "slug": plan["slug"],
+        "title": plan["title"],
+        "niche": plan["niche"],
+        "composition": plan["composition"],
+        "output": plan["output"],
+        "fps": plan["fps"],
+        "width": plan["width"],
+        "height": plan["height"],
+        "durationInFrames": plan["durationInFrames"],
+        "durationSeconds": plan["durationInFrames"] / plan["fps"],
+        "voiceSeconds": round(voice_seconds, 3),
+        "wordCount": len(captions),
+        "captionSpanMs": (
+            [captions[0]["startMs"], captions[-1]["endMs"]] if captions else None),
+        "scenes": scenes,
+        "audio": audio,
+    }
+    path = plan_path(plan["id"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def load_plan_json(episode_id: str) -> Dict[str, Any]:
+    path = plan_path(episode_id)
+    if not path.is_file():
+        raise SystemExit(
+            f"{path.relative_to(ROOT)} is missing — run "
+            f"`python scripts/generate_audio.py --episode {episode_id}` first")
+    return json.loads(path.read_text(encoding="utf-8"))

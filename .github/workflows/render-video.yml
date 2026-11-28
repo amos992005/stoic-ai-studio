@@ -1,8 +1,12 @@
-name: Render demo reel
+name: Render episode
 
 # Code-first motion graphics: Remotion + edge-tts. CPU only — no GPU, no
-# Kaggle, no model downloads. The whole render is a Node build and a browser
-# rasterising 450 frames of CSS.
+# Kaggle, no model downloads. The whole render is a Node build plus a browser
+# rasterising 540 frames of CSS.
+#
+# The episode is selected by `EPISODE` below and its length, composition id,
+# output path and scene list all come from `scripts/episodes.py`. Adding an
+# episode means changing that one value (or overriding it at dispatch time).
 
 on:
   push:
@@ -12,9 +16,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      episode:
+        description: "Episode id from scripts/episodes.py"
+        required: false
+        default: ep01
 
-# One render at a time per ref: two concurrent renders would race on the same
-# committed output file.
 concurrency:
   group: render-video-${{ github.ref }}
   cancel-in-progress: true
@@ -23,21 +30,21 @@ permissions:
   contents: write
 
 env:
-  # Fail fast on any uncaught error instead of letting a broken reel ship.
   PYTHONUNBUFFERED: "1"
   NODE_OPTIONS: "--max-old-space-size=4096"
+  EPISODE: ${{ github.event.inputs.episode || 'ep01' }}
 
 jobs:
   render:
-    name: Render 15s DemoReel (1080x1920)
+    name: Render ${{ github.event.inputs.episode || 'ep01' }} (1080x1920)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # The publish step pushes the rendered reel back to this branch.
+          # The publish step pushes the rendered episode back to this branch.
           persist-credentials: true
 
       - name: Set up Node 22
@@ -81,86 +88,126 @@ jobs:
       - name: Install Remotion + Chrome Headless Shell
         run: bash scripts/render_setup.sh
 
-      - name: Generate voiceover and SFX
-        # edge-tts streams from Microsoft's speech endpoint; a blocked or
-        # failed synthesis must fail the job rather than ship a silent reel.
-        run: python scripts/generate_audio.py
-
-      - name: Verify the audio before spending 10 minutes on frames
-        # Catches a truncated MP3, a wrong duration or a missing SFX in
-        # seconds instead of after the render.
+      - name: Show the episode plan
         run: |
-          python scripts/check_reel.py --audio-only \
+          python - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          import episodes
+          plan = episodes.get(os.environ["EPISODE"])
+          print(f"episode   {plan['id']} · {plan['title']}")
+          print(f"niche     {plan['niche']}")
+          print(f"output    {plan['output']}")
+          print(f"duration  {plan['durationInFrames']} frames "
+                f"@ {plan['fps']}fps = "
+                f"{plan['durationInFrames'] / plan['fps']:.2f}s")
+          with open(os.environ["GITHUB_OUTPUT"] if "GITHUB_OUTPUT" in os.environ else os.devnull, "a") as fh:
+              fh.write(f"composition={plan['composition']}\n")
+              fh.write(f"output={plan['output']}\n")
+              fh.write(f"slug={plan['slug']}\n")
+          print(json.dumps({"composition": plan["composition"],
+                            "output": plan["output"]}, indent=2))
+          PY
+
+      - name: Generate voiceover, captions, music and SFX
+        # edge-tts streams from Microsoft's speech endpoint; a blocked or
+        # failed synthesis must fail the job rather than ship a silent episode
+        # with no captions. The voiceover is fitted to the episode length here.
+        run: python scripts/generate_audio.py --episode "$EPISODE" --force
+
+      - name: Verify audio and captions before spending ten minutes on frames
+        # Catches a truncated MP3, a voice too short for the timeline, a
+        # caption file that lost a word, or a clipping music bed — in seconds.
+        run: |
+          python scripts/check_reel.py --episode "$EPISODE" --audio-only \
             --summary outputs/check_audio.md
 
       - name: Render
-        working-directory: remotion
+        # Composition id and output path both come from the plan, so this file
+        # never hard-codes an episode.
         run: |
-          mkdir -p ../outputs
-          npx remotion render src/index.ts DemoReel ../outputs/demo_reel.mp4 \
+          COMPOSITION=$(python -c "import sys; sys.path.insert(0,'scripts'); import episodes; print(episodes.get('$EPISODE')['composition'])")
+          OUTPUT=$(python -c "import sys; sys.path.insert(0,'scripts'); import episodes; print(episodes.get('$EPISODE')['output'])")
+          echo "rendering $COMPOSITION -> $OUTPUT"
+          mkdir -p outputs
+          cd remotion
+          npx remotion render src/index.ts "$COMPOSITION" "../$OUTPUT" \
             --browser=chrome-headless-shell \
             --codec=h264 \
-            --pixel-format=yuv420p
+            --pixel-format=yuv420p \
+            --concurrency=2
 
-      - name: Inspect the rendered reel
+      - name: Inspect the rendered episode
         # Records the raw ffprobe/ffmpeg output before any assertion runs, so a
         # failing gate always has the numbers beside it. `|| true`: this step
         # is diagnostics, not a gate.
         if: always()
         run: |
+          OUTPUT=$(python -c "import sys; sys.path.insert(0,'scripts'); import episodes; print(episodes.get('$EPISODE')['output'])")
           {
-            echo "# raw probe"
+            echo "# raw probe — $OUTPUT"
             echo
             echo '## ffprobe'
             echo '```json'
             ffprobe -v error -print_format json -show_format -show_streams \
-              outputs/demo_reel.mp4 2>&1 | head -200
+              "$OUTPUT" 2>&1 | head -200
             echo '```'
             echo
             echo '## volumedetect'
             echo '```'
-            ffmpeg -hide_banner -nostats -i outputs/demo_reel.mp4 -map 0:a:0 \
+            ffmpeg -hide_banner -nostats -i "$OUTPUT" -map 0:a:0 \
               -af volumedetect -f null - 2>&1 | tail -12
             echo '```'
             echo
             echo '## size'
-            ls -l outputs/demo_reel.mp4
+            ls -l "$OUTPUT"
           } > outputs/probe.md 2>&1 || true
-          python - <<'PY2'
-          import pathlib
-          path = pathlib.Path("outputs/probe.md")
-          head = path.read_text()[:3000] if path.exists() else "(no probe output)"
-          summary = pathlib.Path("outputs/probe.md")
-          snippet = "\n".join(head.splitlines()[:60])
-          if "GITHUB_STEP_SUMMARY" in __import__("os").environ:
-              with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as fh:
-                  fh.write("## ffprobe\n\n```\n" + snippet + "\n```\n")
-          print(snippet)
-          del summary
-          PY2
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "## ffprobe"
+              echo
+              echo '```'
+              head -40 outputs/probe.md
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          head -40 outputs/probe.md || true
 
-      - name: Verify the rendered reel
+      - name: Verify the rendered episode
         run: |
-          python scripts/check_reel.py --summary outputs/check_reel.md
+          python scripts/check_reel.py --episode "$EPISODE" \
+            --summary outputs/check_reel.md
 
       - name: Write a render report
         run: |
           python - <<'PY'
-          import json, pathlib, subprocess
+          import json, os, pathlib, subprocess, sys
 
-          reel = pathlib.Path("outputs/demo_reel.mp4")
+          sys.path.insert(0, "scripts")
+          import episodes
+
+          plan = episodes.get(os.environ.get("EPISODE", "ep01"))
+          episode = pathlib.Path(plan["output"])
           probe = subprocess.run(
               ["ffprobe", "-v", "error", "-print_format", "json",
-               "-show_format", "-show_streams", str(reel)],
+               "-show_format", "-show_streams", str(episode)],
               capture_output=True, text=True, check=True)
           info = json.loads(probe.stdout)
           video = next(s for s in info["streams"] if s["codec_type"] == "video")
           audio = next(s for s in info["streams"] if s["codec_type"] == "audio")
+
+          plan_json = json.loads(
+              (pathlib.Path("remotion/public") / f"{plan['id']}_plan.json")
+              .read_text())
+
           report = {
+              "episode": plan["id"],
+              "title": plan["title"],
+              "niche": plan["niche"],
               "engine": "Remotion 4 (React/TypeScript), CPU render",
-              "audio": "edge-tts + procedural numpy/scipy SFX",
-              "file": str(reel),
-              "size_mb": round(reel.stat().st_size / 1e6, 2),
+              "audio": "edge-tts voiceover + procedural numpy/scipy music and SFX",
+              "file": plan["output"],
+              "size_mb": round(episode.stat().st_size / 1e6, 2),
               "video": {
                   "codec": video["codec_name"],
                   "profile": video.get("profile"),
@@ -179,16 +226,23 @@ jobs:
               },
               "duration_s": float(info["format"]["duration"]),
               "orientation": "vertical 9:16",
+              "captions": {
+                  "words": plan_json.get("wordCount"),
+                  "span_ms": plan_json.get("captionSpanMs"),
+                  "source": "edge-tts WordBoundary events",
+              },
+              "scenes": plan_json.get("scenes"),
           }
-          pathlib.Path("outputs/demo_reel_report.json").write_text(
-              json.dumps(report, indent=2) + "\n")
+          out = episode.with_name(episode.stem.replace("_cpu_clock", "") + "_report.json")
+          out = pathlib.Path("outputs") / f"{plan['slug']}_report.json"
+          out.write_text(json.dumps(report, indent=2) + "\n")
           print(json.dumps(report, indent=2))
           PY
 
       - name: Publish the check reports
         # Runs even when a gate fails: the reports are the only readable trace
         # of what the renderer actually produced, and they are small enough to
-        # commit on every run. `continue-on-error` keeps the job's own verdict
+        # commit on every run. `continue-on-error` keeps the job's verdict
         # decided by the gates above, not by this bookkeeping.
         if: always()
         continue-on-error: true
@@ -205,42 +259,48 @@ jobs:
             echo "no new reports to publish"
             exit 0
           fi
-          git commit -m "chore(reel): publish check reports for run ${{ github.run_number }} [skip ci]"
+          git commit -m "chore($EPISODE): publish check reports for run ${{ github.run_number }} [skip ci]"
           git pull --rebase --autostash
           git push
 
-      - name: Upload reel and evidence (always)
-        # `if: always()` matters for the failure case: when a gate trips, the
-        # artifact is the only way to see what tripped it (the job log
-        # download is not always reachable).
+      - name: Upload episode and evidence (always)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: demo-reel-${{ github.run_number }}
+          name: episode-${{ env.EPISODE }}-${{ github.run_number }}
           path: |
-            outputs/demo_reel.mp4
-            outputs/demo_reel_report.json
+            outputs/ep01_cpu_clock.mp4
+            outputs/cpu_clock_report.json
             outputs/check_audio.md
             outputs/check_reel.md
             outputs/probe.md
             remotion/public/voiceover.mp3
+            remotion/public/captions.json
             remotion/public/audio_manifest.json
+            remotion/public/ep01_plan.json
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Commit the rendered reel to the branch
+      - name: Commit the rendered episode to the branch
         # `outputs/*` is git-ignored by default (it used to hold multi-MB model
         # output), so the deliverable is force-added. `skip ci` keeps this
         # commit from re-triggering the workflow.
         run: |
+          OUTPUT=$(python -c "import sys; sys.path.insert(0,'scripts'); import episodes; print(episodes.get('$EPISODE')['output'])")
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f outputs/demo_reel.mp4 outputs/demo_reel_report.json \
+          git add -f "$OUTPUT" outputs/cpu_clock_report.json \
             outputs/check_audio.md outputs/check_reel.md
+          # Captions and the plan are small, generated and worth keeping: the
+          # overlay loads captions.json at render time, and the plan documents
+          # what was spoken and when.
+          git add -f remotion/public/captions.json \
+            remotion/public/ep01_plan.json \
+            remotion/src/episodes/ep01.timing.ts
           if git diff --cached --quiet; then
-            echo "reel unchanged — nothing to commit"
+            echo "episode unchanged — nothing to commit"
             exit 0
           fi
-          git commit -m "chore(reel): render demo_reel.mp4 (1080x1920, 450f, h264/aac) [skip ci]"
+          git commit -m "chore($EPISODE): render ep01_cpu_clock.mp4 (1080x1920, 540f, h264/aac) [skip ci]"
           git pull --rebase --autostash
           git push

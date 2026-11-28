@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the DemoReel's audio: one voiceover and a small kit of procedural SFX.
+Build an episode's audio: voiceover, word-level captions, music bed and SFX.
 
 Two kinds of audio, two very different requirements:
 
@@ -11,10 +11,19 @@ Two kinds of audio, two very different requirements:
    pass as "done". Pass ``--allow-missing-voice`` (CI does not) if you only
    want the SFX while iterating offline.
 
-*  **SFX** (``public/whoosh.wav``, ``public/pop.wav``, ``public/riser.wav``)
-   are synthesised from maths with numpy/scipy: no samples, no licensing, no
-   network. They are 48 kHz mono WAV so they can be decoded by Chrome without
-   any extra codec support.
+*  **Word-level captions** (``public/captions.json``) come from the same
+   stream: requesting ``boundary="WordBoundary"`` makes edge-tts emit one
+   ``WordBoundary`` chunk per spoken word with a 100 ns-tick offset and
+   duration. Those become ``{text, startMs, endMs}`` — the exact numbers the
+   kinetic caption overlay animates to, so there is no re-alignment guesswork.
+
+*  **Music and SFX** (``public/bg_music.wav``, ``whoosh.wav``, ``pop.wav``,
+   ``riser.wav``) are synthesised from maths with numpy/scipy: no samples, no
+   licensing, no network. 48 kHz mono WAV, so Chrome needs no extra codec.
+
+The voiceover is *fitted* to the episode's target length by re-synthesising at
+a different speaking rate until it lands inside a window. An 18 s reel with a
+15 s voice leaves dead air, which is exactly the failure this avoids.
 
 Everything is written to paths recorded in ``public/audio_manifest.json`` so
 ``check_audio.py`` (CI) can verify the artefacts instead of trusting this
@@ -22,8 +31,8 @@ module's exit code.
 
 Usage::
 
-    python scripts/generate_audio.py              # voiceover + SFX
-    python scripts/generate_audio.py --sfx-only   # SFX only (offline)
+    python scripts/generate_audio.py --episode ep01      # everything
+    python scripts/generate_audio.py --episode ep01 --sfx-only   # offline
 """
 
 from __future__ import annotations
@@ -36,10 +45,12 @@ import sys
 import tempfile
 import wave
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from scipy import signal
+
+import episodes
 
 # --------------------------------------------------------------------------- #
 # Configuration
@@ -52,34 +63,22 @@ SAMPLE_RATE = 48_000
 MANIFEST = PUBLIC / "audio_manifest.json"
 
 VOICE_FILE = PUBLIC / "voiceover.mp3"
+CAPTIONS_FILE = PUBLIC / "captions.json"
+MUSIC_FILE = PUBLIC / "bg_music.wav"
 WHOOSH_FILE = PUBLIC / "whoosh.wav"
 POP_FILE = PUBLIC / "pop.wav"
 RISER_FILE = PUBLIC / "riser.wav"
 
-#: ``en-US-AndrewMultilingualNeural`` is the voice the brief asks for: warm,
-#: confident, North-American tech-narration delivery.
-VOICE = "en-US-AndrewMultilingualNeural"
-
-#: A little faster than default — 15 s is not long and the reel is high-energy.
-VOICE_RATE = "+10%"
 VOICE_PITCH = "+0Hz"
 
-#: About 14 s of speech. Written for the ear: short clauses, hard consonants,
-#: a beat of silence implied by the full stops. Kept under ~300 characters
-#: because the reel's timeline has room for roughly 40 words.
-VOICEOVER = (
-    "Everyone wants the view. Nobody wants the climb. "
-    "One percent of your day, compounding, quietly, for years. "
-    "That is the whole secret. "
-    "Show up tomorrow. Stay stoic."
-)
+#: The music bed has to sit *under* a voice at 12% in the mix, so it is written
+#: with a peak well below the SFX: headroom for the pad's slow swell without
+#: ever competing with the narration.
+MUSIC_PEAK = 0.52
 
-#: Ceiling: past this the reel's last frames would clip the narration, so the
-#: script refuses instead of shipping a cut-off sentence. The multi-lingual
-#: neural voice lands at ~15.2 s for the script below, so the window is
-#: deliberately generous on both sides — it is a sanity gate, not a stopwatch.
-MAX_VOICE_SECONDS = 16.0
-MIN_VOICE_SECONDS = 6.0
+#: Musical constants for the bed: A minor, 84 BPM feels urgent but not busy.
+MUSIC_ROOT_HZ = 55.0          # A1
+MUSIC_BPM = 84.0
 
 # The web build only ever triggers this via ``--allow-missing-voice``; CI runs
 # the default path, where a network failure is fatal.
@@ -128,6 +127,21 @@ def write_wav(path: Path, samples: np.ndarray, peak: float = 0.89) -> Path:
     log(f"wrote {path.relative_to(ROOT)} ({pcm.size / SAMPLE_RATE:.2f}s, "
         f"{path.stat().st_size / 1024:.0f} KB)")
     return path
+
+
+def _wav_peak(path: Path) -> Tuple[float, int]:
+    """
+    Peak amplitude and count of full-scale samples in a 16-bit WAV.
+
+    Used to prove the music bed cannot clip: it is destined for a mix under a
+    voice, and Chrome does not limit, so a hot bed would distort the whole
+    episode even though the source numbers looked fine.
+    """
+    with wave.open(str(path), "rb") as handle:
+        frames = handle.readframes(handle.getnframes())
+    data = np.frombuffer(frames, dtype="<i2").astype(np.float64)
+    # Integer full scale is 32767; treat anything within one LSB as clipped.
+    return float(np.max(np.abs(data)) / 32767.0), int(np.sum(np.abs(data) >= 32767))
 
 
 def t_axis(seconds: float) -> np.ndarray:
@@ -247,6 +261,100 @@ def build_riser() -> np.ndarray:
     return fade(tone * swell * 0.8 + air, 0.05, 0.25)
 
 
+def build_bg_music(duration: float) -> np.ndarray:
+    """
+    The dark-tech ambient bed: a warm sub-bass pad with a soft rhythmic pulse.
+
+    Structure, working from the bottom up:
+
+    * **Pad** — three sine partials on the root (55 Hz, a fifth, an octave)
+      plus a detuned pair for width, each drifting on its own slow LFO. This is
+      the "warm" part and it is deliberately low so it survives phone speakers
+      as a feeling rather than a melody.
+    * **Pulse** — a filtered kick-ish thump on the beat at 84 BPM, plus a
+      closed hi-hat tick on the offbeat. Low-passed hard so it reads as
+      "rhythmic" without adding treble that would fight the narration.
+    * **Air** — band-passed noise at a very low level, swelling in and out,
+      which stops the silence between pulses sounding empty.
+
+    Everything is normalised to ``MUSIC_PEAK`` and survives a check that the
+    sum never clips: this file is layered under a voiceover at 12% volume, so
+    it must be quiet by construction, not by luck.
+    """
+    n = int(duration * SAMPLE_RATE)
+    t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
+
+    # ---- pad: root, fifth, octave, with slow independent detune ----
+    pad = np.zeros(n)
+    for multiple, gain, lfo_hz in ((1.0, 1.00, 0.05), (1.5, 0.42, 0.031),
+                                   (2.0, 0.33, 0.071), (3.0, 0.10, 0.043)):
+        freq = MUSIC_ROOT_HZ * multiple
+        drift = 1.0 + 0.0015 * np.sin(2 * np.pi * lfo_hz * t)
+        pad += gain * np.sin(2 * np.pi * freq * t * drift)
+        # A second voice a hair sharp gives the chorused "wide" quality.
+        pad += 0.35 * gain * np.sin(2 * np.pi * freq * 1.0035 * t * drift)
+    pad /= 2.4
+
+    # Slow swell so the pad breathes across the episode instead of sitting flat.
+    pad *= 0.72 + 0.28 * np.sin(2 * np.pi * 0.037 * t - np.pi / 2)
+
+    # ---- pulse: 84 BPM kick + offbeat tick ----
+    beat = 60.0 / MUSIC_BPM
+    pulse = np.zeros(n)
+    click = np.zeros(n)
+    # A short decaying sine with a falling pitch is the whole trick of a kick.
+    kick_len = int(0.22 * SAMPLE_RATE)
+    kick_t = np.arange(kick_len, dtype=np.float64) / SAMPLE_RATE
+    kick = np.sin(2 * np.pi * np.cumsum(58.0 * np.exp(-kick_t * 26.0) + 42.0) / SAMPLE_RATE)
+    kick *= np.exp(-kick_t * 13.0)
+
+    hat_len = int(0.045 * SAMPLE_RATE)
+    rng = np.random.default_rng(21)
+    hat = rng.standard_normal(hat_len) * np.exp(-np.arange(hat_len) / SAMPLE_RATE * 90.0)
+    hat = signal.sosfilt(signal.butter(2, 5200.0, btype="highpass", fs=SAMPLE_RATE,
+                                       output="sos"), hat)
+
+    at = 0.0
+    while at < duration - 0.3:
+        start = int(at * SAMPLE_RATE)
+        stop = min(start + kick_len, n)
+        pulse[start:stop] += kick[:stop - start]
+        # offbeat tick, half a beat later
+        hat_start = int((at + beat / 2) * SAMPLE_RATE)
+        hat_stop = min(hat_start + hat_len, n)
+        if hat_start < n:
+            click[hat_start:hat_stop] += hat[:hat_stop - hat_start] * 0.5
+        at += beat
+
+    # ---- air: quiet band-passed noise, slowly swelling ----
+    air = rng.standard_normal(n)
+    air = signal.sosfilt(signal.butter(2, [180.0, 900.0], btype="bandpass",
+                                       fs=SAMPLE_RATE, output="sos"), air)
+    air /= max(np.max(np.abs(air)), 1e-9)
+    air *= 0.05 * (0.55 + 0.45 * np.sin(2 * np.pi * 0.021 * t))
+
+    mix = pad * 0.62 + pulse * 0.34 + click * 0.10 + air
+    # Fade the very start and end: the reel fades in and out, and a pad that
+    # starts mid-cycle clicks.
+    return fade(mix, 0.9, 1.4)
+
+
+def write_captions(words: Sequence[Dict[str, Any]]) -> Path:
+    """
+    Write ``public/captions.json``: one entry per spoken word.
+
+    Format is the one the overlay reads: ``{text, startMs, endMs}``, integers in
+    milliseconds, in speaking order. Written as a bare array so the Remotion
+    side can import it with ``staticFile`` and cast it once.
+    """
+    payload = [{"text": w["text"], "startMs": int(w["startMs"]),
+                "endMs": int(w["endMs"])} for w in words]
+    CAPTIONS_FILE.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    log(f"wrote {CAPTIONS_FILE.relative_to(ROOT)} ({len(payload)} words, "
+        f"last ends at {payload[-1]['endMs']} ms)")
+    return CAPTIONS_FILE
+
+
 # --------------------------------------------------------------------------- #
 # Voiceover
 # --------------------------------------------------------------------------- #
@@ -295,27 +403,39 @@ def _which(name: str):
     return shutil.which(name)
 
 
-def build_voiceover(force: bool = False) -> Dict[str, Any]:
-    """Synthesise ``voiceover.mp3`` with edge-tts and report what came back."""
-    if VOICE_FILE.is_file() and not force:
-        seconds = _probe_seconds(VOICE_FILE)
-        log(f"voiceover.mp3 already present ({seconds:.2f}s) — reusing it "
-            f"(pass --force to regenerate)")
-        return {"voice": VOICE, "seconds": seconds, "reused": True,
-                "text": VOICEOVER}
+def _ms(delta) -> int:
+    """A ``SubMaker`` cue boundary (a timedelta) as integer milliseconds."""
+    return int(round(delta.total_seconds() * 1000))
 
+
+def synthesise(
+    text: str,
+    voice: str,
+    rate: str,
+    destination: Path,
+) -> Tuple[int, List[Dict[str, Any]]]:
+    """
+    Speak ``text`` into ``destination`` and return the word timings.
+
+    ``boundary="WordBoundary"`` is what makes edge-tts emit per-word metadata;
+    the default is sentence-level, which cannot drive a word-by-word overlay.
+    Each chunk carries ``offset`` and ``duration`` in 100 ns ticks, which
+    ``SubMaker`` converts to cues — those cues are the source of truth for the
+    captions, rather than re-parsing the text ourselves.
+
+    Streaming goes to a temporary file first: a mid-stream network failure must
+    not leave a truncated MP3 that looks like a finished voiceover.
+    """
     _install_edge_tts()
     import edge_tts
 
-    async def synthesise() -> int:
+    async def run() -> int:
         communicate = edge_tts.Communicate(
-            VOICEOVER, VOICE, rate=VOICE_RATE, pitch=VOICE_PITCH)
+            text, voice, rate=rate, pitch=VOICE_PITCH, boundary="WordBoundary")
 
-        # Stream to a temporary file first: a mid-stream network failure must
-        # not leave a truncated MP3 that looks like a finished voiceover.
-        with tempfile.NamedTemporaryFile(delete=False,
-                                         suffix=".mp3") as handle:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as handle:
             temp = Path(handle.name)
+        writer = edge_tts.SubMaker()
         written = 0
         try:
             with open(temp, "wb") as sink:
@@ -323,44 +443,153 @@ def build_voiceover(force: bool = False) -> Dict[str, Any]:
                     if chunk["type"] == "audio" and chunk.get("data"):
                         sink.write(chunk["data"])
                         written += len(chunk["data"])
+                    elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
+                        writer.feed(chunk)
             if written < 8_000:
                 raise RuntimeError(
-                    f"edge-tts returned only {written} bytes — the stream "
-                    f"ended before any usable audio arrived")
-            temp.replace(VOICE_FILE)
+                    f"edge-tts returned only {written} bytes — the stream ended "
+                    f"before any usable audio arrived")
+            if not writer.cues:
+                raise RuntimeError(
+                    "edge-tts emitted no word boundaries, so the captions would "
+                    "be empty (was boundary='WordBoundary' honoured?)")
+            temp.replace(destination)
         finally:
             if temp.exists():
                 temp.unlink()
-        return written
 
-    log(f"requesting {VOICE} ({len(VOICEOVER.split())} words) "
-        f"@ {VOICE_RATE} …")
-    try:
-        written = asyncio.run(synthesise())
-    except Exception as exc:  # network, auth, rate limit, protocol change
-        raise SystemExit(
-            f"[audio] voiceover synthesis failed: {type(exc).__name__}: {exc}\n"
-            f"[audio] {VOICE_HINT}") from exc
+        words = [{"text": cue.content, "startMs": _ms(cue.start),
+                  "endMs": _ms(cue.end)} for cue in writer.cues]
+        return written, words
 
-    seconds = _probe_seconds(VOICE_FILE)
-    log(f"wrote {VOICE_FILE.relative_to(ROOT)} ({written / 1024:.0f} KB, "
-        f"{seconds:.2f}s)")
+    written, words = asyncio.run(run())
+    return written, words
 
-    if seconds and not (MIN_VOICE_SECONDS <= seconds <= MAX_VOICE_SECONDS):
-        raise SystemExit(
-            f"[audio] voiceover is {seconds:.2f}s, outside the "
-            f"{MIN_VOICE_SECONDS}-{MAX_VOICE_SECONDS}s window the 15s timeline "
-            f"allows — adjust VOICEOVER or VOICE_RATE")
 
-    if seconds == 0.0:
-        # No ffprobe: fall back to a bitrate estimate so the gate still bites.
-        approx = written / (64_000 / 8)
-        log(f"estimated duration {approx:.2f}s from {written} bytes "
-            f"(assumes 64 kbps)")
-        seconds = approx
+def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]:
+    """
+    Synthesise the episode voiceover, fitting it to the target length.
 
-    return {"voice": VOICE, "seconds": round(seconds, 3), "reused": False,
-            "text": VOICEOVER, "bytes": written}
+    The rate is the only lever: the script is fixed, so if the first pass comes
+    back too short the voice is slowed down and re-synthesised, up to the
+    candidates in the plan. Every attempt's words go through the same path, so
+    the captions always match the file that was finally kept.
+
+    Returns a record for the manifest and the plan JSON, including the word
+    timings so the caller can write ``captions.json`` from the kept take.
+    """
+    voice = plan["voice"]
+    text: str = plan["voiceover"]
+    low, high = plan["voice_window_s"]
+    target = float(plan["target_voice_s"])
+    candidates: List[str] = list(plan["rate_candidates"])
+
+    if VOICE_FILE.is_file() and CAPTIONS_FILE.is_file() and not force:
+        seconds = _probe_seconds(VOICE_FILE)
+        if low <= seconds <= high:
+            captions = json.loads(CAPTIONS_FILE.read_text(encoding="utf-8"))
+            log(f"voiceover.mp3 and captions.json already present "
+                f"({seconds:.2f}s, {len(captions)} words) — reusing them "
+                f"(pass --force to regenerate)")
+            return {"voice": voice, "seconds": round(seconds, 3), "reused": True,
+                    "text": text, "rate": None, "words": captions,
+                    "attempts": []}
+        log(f"cached voiceover is {seconds:.2f}s, outside {low:.1f}-{high:.1f}s "
+            f"— regenerating")
+
+    attempts: List[Dict[str, Any]] = []
+    best: Optional[Dict[str, Any]] = None
+
+    for rate in candidates:
+        log(f"requesting {voice} @ {rate} ({len(text.split())} words) …")
+        try:
+            written, words = synthesise(text, voice, rate, VOICE_FILE)
+        except SystemExit:
+            raise
+        except Exception as exc:  # network, auth, rate limit, protocol change
+            raise SystemExit(
+                f"[audio] voiceover synthesis failed: {type(exc).__name__}: "
+                f"{exc}\n[audio] {VOICE_HINT}") from exc
+
+        seconds = _probe_seconds(VOICE_FILE)
+        if seconds == 0.0:
+            # No ffprobe: fall back to the last word's end, which is the best
+            # available estimate of how long the speech runs.
+            seconds = words[-1]["endMs"] / 1000.0
+            log(f"no ffprobe — using the last word boundary as the duration")
+
+        attempt = {"rate": rate, "seconds": round(seconds, 3),
+                   "words": len(words), "bytes": written}
+        attempts.append(attempt)
+        log(f"  -> {seconds:.2f}s, {len(words)} words "
+            f"(target {target:.1f}s, window {low:.1f}-{high:.1f}s)")
+
+        score = abs(seconds - target)
+        if best is None or score < best["score"]:
+            best = {"score": score, "rate": rate, "seconds": seconds,
+                    "words": words, "bytes": written}
+        if low <= seconds <= high:
+            break
+
+    if best is None:
+        raise SystemExit("[audio] no voiceover was produced")
+
+    # Adaptive fallback: if every candidate came back short, slow the voice
+    # down by the ratio needed to hit the target and try once more. Measured
+    # delivery is close to linear in the rate, so one correction usually
+    # suffices; the loop is bounded so a bad model cannot spin.
+    for _ in range(2):
+        if low <= best["seconds"] <= high or best["seconds"] <= target:
+            break
+        current = int(best["rate"].rstrip("%"))
+        ratio = target / best["seconds"]
+        # rate is a percentage speed change: slower voice = longer speech.
+        correction = current * ratio - 100
+        rate = f"{int(round(correction)):+d}%"
+        if rate in [a["rate"] for a in attempts]:
+            break
+        log(f"closest take is {best['seconds']:.2f}s; retrying at {rate} to "
+            f"reach {target:.1f}s")
+        try:
+            written, words = synthesise(text, voice, rate, VOICE_FILE)
+        except Exception as exc:
+            log(f"  adaptive retry failed: {type(exc).__name__}: {exc}")
+            break
+        seconds = _probe_seconds(VOICE_FILE) or words[-1]["endMs"] / 1000.0
+        attempts.append({"rate": rate, "seconds": round(seconds, 3),
+                         "words": len(words), "bytes": written})
+        log(f"  -> {seconds:.2f}s")
+        if abs(seconds - target) < abs(best["seconds"] - target):
+            best = {"score": abs(seconds - target), "rate": rate,
+                    "seconds": seconds, "words": words, "bytes": written}
+
+    # Re-synthesise the winner if it was not the last take written to disk.
+    if best["rate"] != attempts[-1]["rate"]:
+        log(f"best take is {best['rate']} ({best['seconds']:.2f}s) — "
+            f"re-synthesising it to disk")
+        written, words = synthesise(text, voice, best["rate"], VOICE_FILE)
+        best["words"], best["bytes"] = words, written
+        best["seconds"] = _probe_seconds(VOICE_FILE) or words[-1]["endMs"] / 1000.0
+
+    seconds = float(best["seconds"])
+    log(f"kept {best['rate']}: {seconds:.2f}s, "
+        f"{VOICE_FILE.stat().st_size / 1024:.0f} KB")
+
+    if not (low <= seconds <= high):
+        # Not fatal: the composition is a fixed 18 s, so a voice that is a
+        # little short only means a longer outro. A voice *longer* than the
+        # timeline would be cut off, and that is worth stopping for.
+        timeline = plan["durationInFrames"] / plan["fps"]
+        if seconds > timeline - 0.2:
+            raise SystemExit(
+                f"[audio] voiceover is {seconds:.2f}s but the episode is "
+                f"{timeline:.1f}s — it would be cut off mid-sentence")
+        log(f"warning: {seconds:.2f}s is outside the "
+            f"{low:.1f}-{high:.1f}s window; the outro will hold longer")
+
+    return {"voice": voice, "seconds": round(seconds, 3), "reused": False,
+            "text": text, "rate": best["rate"], "words": best["words"],
+            "attempts": attempts, "bytes": best["bytes"]}
 
 
 # --------------------------------------------------------------------------- #
@@ -370,8 +599,10 @@ def build_voiceover(force: bool = False) -> Dict[str, Any]:
 
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--episode", default="ep01",
+                        help="episode id from scripts/episodes.py (default: ep01)")
     parser.add_argument("--sfx-only", action="store_true",
-                        help="skip the voiceover (offline use)")
+                        help="skip the voiceover, captions and music (offline)")
     parser.add_argument("--allow-missing-voice", action="store_true",
                         help="downgrade a voiceover failure to a warning")
     parser.add_argument("--force", action="store_true",
@@ -379,24 +610,62 @@ def main(argv: List[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     ensure_public()
-    log(f"numpy {np.__version__} · scipy {signal.__name__ and 'ok'} · "
-        f"{SAMPLE_RATE} Hz")
+    plan = episodes.get(args.episode)
+    log(f"numpy {np.__version__} · scipy ok · {SAMPLE_RATE} Hz · "
+        f"episode {plan['id']} ({plan['title']})")
 
     artefacts: Dict[str, Any] = {"sample_rate": SAMPLE_RATE}
-    artefacts["whoosh"] = {
-        "file": write_wav(WHOOSH_FILE, build_whoosh()).name, "scene": 1}
-    artefacts["pop"] = {
-        "file": write_wav(POP_FILE, build_pop()).name, "scene": 2}
-    artefacts["riser"] = {
-        "file": write_wav(RISER_FILE, build_riser()).name, "scene": 4}
+
+    # ---- music bed: exactly as long as the episode, faded at both ends ----
+    episode_seconds = plan["durationInFrames"] / plan["fps"]
+    music = build_bg_music(episode_seconds)
+    artefacts["bg_music"] = {
+        "file": write_wav(MUSIC_FILE, music, peak=MUSIC_PEAK).name,
+        "seconds": round(music.size / SAMPLE_RATE, 3),
+        "role": "ambient bed under the voiceover at 0.12",
+    }
+    # Measure the file that was written, not the buffer before normalisation:
+    # write_wav scales the mix to MUSIC_PEAK but quantises to 16-bit, so the
+    # number to publish is the one a decoder will see.
+    peak, clipped = _wav_peak(MUSIC_FILE)
+    artefacts["bg_music"]["peak"] = round(peak, 4)
+    artefacts["bg_music"]["clipped_samples"] = clipped
+    if peak > 0.99 or clipped:
+        raise SystemExit(
+            f"[audio] bg_music.wav peaks at {peak:.3f} with {clipped} clipped "
+            f"samples — it would distort under the voiceover")
+
+    # ---- SFX ----
+    artefacts["whoosh"] = {"file": write_wav(WHOOSH_FILE, build_whoosh()).name,
+                           "scene": "hook"}
+    artefacts["pop"] = {"file": write_wav(POP_FILE, build_pop()).name,
+                        "scene": "clock/pipeline"}
+
+    captions: List[Dict[str, Any]] = []
+    voice_seconds = float(plan["target_voice_s"])
 
     if args.sfx_only:
-        log("--sfx-only: skipping the voiceover")
+        log("--sfx-only: skipping the voiceover, captions and timing")
         artefacts["voiceover"] = None
         status = "sfx-only"
+        # Fall back to the plan's target so the timing module and the plan JSON
+        # still exist and the composition still builds offline.
+        scenes = episodes.resolve_scene_frames(plan, voice_seconds)
+        episodes.write_timing_module(plan, voice_seconds, scenes, 0)
+        episodes.write_plan_json(plan, voice_seconds, scenes, [], artefacts)
     else:
         try:
-            artefacts["voiceover"] = build_voiceover(force=args.force)
+            voice = build_voiceover(plan, force=args.force)
+            captions = list(voice.pop("words") or [])
+            voice_seconds = float(voice["seconds"])
+            write_captions(captions)
+            artefacts["voiceover"] = voice
+            artefacts["captions"] = {
+                "file": CAPTIONS_FILE.name,
+                "words": len(captions),
+                "last_word_ends_ms": captions[-1]["endMs"] if captions else None,
+            }
+            scenes = episodes.resolve_scene_frames(plan, voice_seconds, captions)
             status = "complete"
         except SystemExit as exc:
             if not args.allow_missing_voice:
@@ -404,11 +673,20 @@ def main(argv: List[str] | None = None) -> int:
             log(str(exc))
             artefacts["voiceover"] = None
             status = "missing-voice"
+            scenes = episodes.resolve_scene_frames(plan, voice_seconds)
 
-    payload = {"status": status, "voice": VOICE, "text": VOICEOVER,
-               "artefacts": artefacts}
+        episodes.write_timing_module(plan, voice_seconds, scenes, len(captions))
+        episodes.write_plan_json(plan, voice_seconds, scenes, captions, artefacts)
+
+    payload = {"status": status, "episode": plan["id"], "title": plan["title"],
+               "voice": plan["voice"], "text": plan["voiceover"],
+               "voice_seconds": round(voice_seconds, 3),
+               "scenes": scenes, "artefacts": artefacts}
     MANIFEST.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     log(f"wrote {MANIFEST.relative_to(ROOT)} (status={status})")
+    log("scenes: " + ", ".join(
+        f"{name} {entry['from']}-{entry['from'] + entry['duration']}"
+        for name, entry in scenes.items()))
     return 0
 
 
