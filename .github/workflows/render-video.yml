@@ -113,7 +113,14 @@ jobs:
         # edge-tts streams from Microsoft's speech endpoint; a blocked or
         # failed synthesis must fail the job rather than ship a silent episode
         # with no captions. The voiceover is fitted to the episode length here.
-        run: python scripts/generate_audio.py --episode "$EPISODE" --force
+        # The log endpoint is not always reachable from where this repo is
+        # inspected, so the trace is also written into outputs/ and committed
+        # by the report step below.
+        run: |
+          mkdir -p outputs
+          set -o pipefail
+          python scripts/generate_audio.py --episode "$EPISODE" --force \
+            2>&1 | tee outputs/generate_audio.log
 
       - name: Inspect the generated audio
         # Same reason as the video probe: when a gate trips, the numbers must
@@ -283,7 +290,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           for report in outputs/check_audio.md outputs/check_reel.md \
-                        outputs/probe.md outputs/probe_audio.md; do
+                        outputs/probe.md outputs/probe_audio.md \
+                        outputs/generate_audio.log; do
             if [ -f "$report" ]; then
               git add -f "$report"
             fi
@@ -308,6 +316,7 @@ jobs:
             outputs/check_reel.md
             outputs/probe.md
             outputs/probe_audio.md
+            outputs/generate_audio.log
             remotion/public/voiceover.mp3
             remotion/public/captions.json
             remotion/public/audio_manifest.json
