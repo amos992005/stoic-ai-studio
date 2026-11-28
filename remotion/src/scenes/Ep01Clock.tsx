@@ -67,7 +67,7 @@ export const Ep01Clock: React.FC = () => {
           style={{ position: "absolute", top: 560 }} />
       </AbsoluteFill>
 
-      <AbsoluteFill style={{ padding: "0 70px", justifyContent: "center" }}>
+      <AbsoluteFill style={{ padding: "0 70px 300px", justifyContent: "center" }}>
         <div
           style={{
             fontFamily: FONTS.text,

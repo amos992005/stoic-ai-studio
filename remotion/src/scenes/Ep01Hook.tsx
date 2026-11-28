@@ -53,7 +53,7 @@ export const Ep01Hook: React.FC = () => {
       <CircuitTraces opacity={0.85} />
 
       <AbsoluteFill
-        style={{ justifyContent: "center", alignItems: "center" }}
+        style={{ justifyContent: "center", alignItems: "center", paddingBottom: 300 }}
       >
         <GlowOrb size={900} color={COLORS.mint} opacity={0.16}
           style={{ position: "absolute" }} />

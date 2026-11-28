@@ -357,6 +357,28 @@ def check_composition_source(check: Checker, plan: Dict[str, Any]) -> None:
         check.want("KineticCaptions" in body, "captions are layered over the scenes")
         check.want("captions.json" in body, "the overlay reads captions.json")
 
+        # ---- layout the eye can actually read ----
+        # Both of these were shipping bugs that every frame-free check passed:
+        # the overlay laid out all 45 words at once, so the caption block grew
+        # until it covered the scene's own headline, and the scenes were centred
+        # on a frame whose lower third now belongs to the captions.
+        captions_src = SRC / "components" / "KineticCaptions.tsx"
+        if check.want(captions_src.is_file(), "the caption overlay has a source"):
+            caption_body = captions_src.read_text(encoding="utf-8")
+            check.want(re.search(r"\.slice\(\s*firstVisible", caption_body) is not None,
+                       "the overlay renders a rolling window, not the whole script")
+            check.want(re.search(r"VISIBLE_LINES\s*=\s*[1-3]\b", caption_body) is not None,
+                       "the overlay keeps 1-3 caption lines on screen")
+        check.want("top={1408}" in body or "top={13" in body or "top={14" in body,
+                   "the episode places captions in the lower third")
+        for scene in ("Ep01Hook", "Ep01Clock", "Ep01Pipeline", "Ep01Outro"):
+            scene_path = SRC / "scenes" / f"{scene}.tsx"
+            if not scene_path.is_file():
+                continue
+            scene_body = scene_path.read_text(encoding="utf-8")
+            check.want("paddingBottom: 300" in scene_body or "300px" in scene_body,
+                       f"{scene} leaves room for the caption band")
+
         # The music must be quiet: 0.12 is the brief's number.
         music_block = body[body.index("bg_music.wav"):]
         music_block = music_block[:music_block.index("/>") if "/>" in music_block else 400]

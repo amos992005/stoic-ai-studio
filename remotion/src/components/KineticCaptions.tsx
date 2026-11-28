@@ -25,8 +25,15 @@ import { COLORS, FONTS } from "../theme";
  *  - already-spoken words stay legible but dim, so the eye tracks forward,
  *  - text wraps into short lines that never cover the lower third, and the
  *    line breaks are computed from character count so they are stable across
- *    frames (a layout that rewraps mid-sentence would jitter).
+ *    frames (a layout that rewraps mid-sentence would jitter),
+ *  - only the line being spoken (plus the one after it) is laid out. Rendering
+ *    the whole script meant the block grew as the voice went on: it pushed up
+ *    through the scene's own headline and, by the middle of the episode, half
+ *    the frame was caption.
  */
+
+/** Lines kept laid out around the active one: the spoken line and the next. */
+const VISIBLE_LINES = 2;
 
 export type CaptionWord = { text: string; startMs: number; endMs: number };
 
@@ -162,7 +169,28 @@ export const KineticCaptions: React.FC<Props> = ({
     return null;
   }
 
-  let running = 0;
+  // Which line is being spoken. Until the first word lands, the first line is
+  // the one to show — the voice starts within ~100 ms, so this is only the
+  // opening frames.
+  let firstVisible = 0;
+  if (activeIndex >= 0) {
+    let seen = 0;
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+      if (activeIndex < seen + lines[lineIndex].length) {
+        firstVisible = lineIndex;
+        break;
+      }
+      seen += lines[lineIndex].length;
+    }
+  }
+  const window = lines.slice(firstVisible, firstVisible + VISIBLE_LINES);
+  // Word indices are global for the active-word comparison, so track where this
+  // window starts in the full word list.
+  const windowStart = lines
+    .slice(0, firstVisible)
+    .reduce((total, line) => total + line.length, 0);
+
+  let running = windowStart;
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       <div
@@ -177,12 +205,12 @@ export const KineticCaptions: React.FC<Props> = ({
           gap: 10,
         }}
       >
-        {lines.map((line, lineIndex) => {
+        {window.map((line, lineIndex) => {
           const lineStart = running;
           running += line.length;
           return (
             <div
-              key={lineIndex}
+              key={`${firstVisible}-${lineIndex}`}
               style={{
                 display: "flex",
                 flexWrap: "wrap",

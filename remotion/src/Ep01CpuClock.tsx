@@ -102,9 +102,15 @@ export const Ep01CpuClock: React.FC = () => {
       {/* Above the scenes, below the transitions. Hidden for the first few
           frames so the hook's number owns the opening, and never over the
           outro CTA. */}
+      {/*
+        Captions live in a reserved band across the lower third (1408-1868 px).
+        Every scene keeps its content above 1380 so the two never collide: the
+        earlier layout let a scene's own copy and the caption block overlap,
+        which read as a rendering glitch rather than as emphasis.
+      */}
       <KineticCaptions
         src="captions.json"
-        top={1300}
+        top={1408}
         hideFromFrame={EPISODE_SCENES.hook.from + 4}
         hideAfterFrame={EPISODE_SCENES.outro.from + 24}
       />

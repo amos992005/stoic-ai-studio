@@ -68,7 +68,7 @@ export const Ep01Pipeline: React.FC = () => {
           style={{ position: "absolute", top: 700 }} />
       </AbsoluteFill>
 
-      <AbsoluteFill style={{ justifyContent: "center", padding: "0 64px" }}>
+      <AbsoluteFill style={{ justifyContent: "center", padding: "0 64px 300px" }}>
         <div
           style={{
             fontFamily: FONTS.text,

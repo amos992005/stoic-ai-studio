@@ -46,7 +46,7 @@ export const Ep01Outro: React.FC = () => {
       <Backdrop mood="gold" intensity={0.8 + beat * 0.2} />
       <CircuitTraces opacity={0.5} />
 
-      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
+      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", paddingBottom: 300 }}>
         <GlowOrb size={1150} color={COLORS.gold} opacity={0.14 + beat * 0.08}
           style={{ position: "absolute", top: 760 }} />
         <PulseRing size={760} progress={ringProgress} color={COLORS.gold} opacity={0.35} />
