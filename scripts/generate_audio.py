@@ -621,11 +621,15 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
         """
         Fit one voice to the window. Returns (best take, voice refused).
 
-        The sweep is fastest-first, so the planner's candidates bound the walk
-        and the extrapolation lands the shot in between. If the fastest
-        candidate is still too slow, the voice simply cannot read this script
-        inside the window — slowing it down further, which is what a naive
-        "the ratio says -85%" would do, makes the problem worse.
+        The sweep is fastest-first: it bounds the search, and whichever way it
+        lands — a take inside the window, past it, or not far enough — the
+        linear model then solves for the rate that hits the target. Both voices
+        need this: Guy reads the script in 24.29 s and Andrew in 19.97 s, so
+        they want +38% and +19% respectively, and a sweep alone would miss both.
+
+        A voice whose *fastest* take is still longer than the window cannot read
+        this script in time at any rate, and is returned for the caller to
+        either accept or discard. Slowing it down would make it worse.
         """
         takes: List[Dict[str, Any]] = []
         for rate in candidates:
@@ -637,22 +641,31 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
             if low <= attempt["seconds"] <= high:
                 return attempt, False
             if attempt["seconds"] < low:
-                break
+                break  # already too quick; the rest are slower still
 
         fastest = min(takes, key=lambda a: a["seconds"])
-        if fastest["seconds"] < low:
-            log(f"  {voice} reads this script in {fastest['seconds']:.2f}s at best, "
-                f"still inside the {high:.1f}s ceiling — usable")
+        if fastest["seconds"] > high:
+            log(f"  {voice} reads this script in {fastest['seconds']:.2f}s at best "
+                f"({fastest['rate']}), longer than the {high:.1f}s window — "
+                f"it cannot fill the reel")
             return fastest, False
-        predicted = extrapolate(takes, target)
-        if predicted in {a["rate"] for a in takes}:
-            return fastest, False
-        log(f"  extrapolating {predicted} from "
-            f"{fastest['seconds']:.2f}s at {fastest['rate']} to reach {target:.1f}s")
-        attempt, refused = take(voice, predicted)
-        if refused:
-            return fastest, False
-        return attempt, False
+
+        # Two corrections at most: the model is sound, so a second shot is only
+        # needed when the service's jitter lands badly.
+        for _ in range(2):
+            predicted = extrapolate(takes, target)
+            if predicted in {a["rate"] for a in takes}:
+                break
+            log(f"  {voice} is at {takes[-1]['seconds']:.2f}s on "
+                f"{takes[-1]['rate']}; extrapolating {predicted} for "
+                f"{target:.1f}s")
+            attempt, refused = take(voice, predicted)
+            if refused:
+                break
+            takes.append(attempt)
+            if low <= attempt["seconds"] <= high:
+                return attempt, False
+        return min(takes, key=lambda a: abs(a["seconds"] - target)), False
 
     spoken_by: Optional[str] = None
     best: Optional[Dict[str, Any]] = None
