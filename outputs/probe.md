@@ -37,7 +37,7 @@
             "start_time": "0.000000",
             "duration_ts": 1620000,
             "duration": "18.000000",
-            "bit_rate": "1934307",
+            "bit_rate": "1933774",
             "bits_per_raw_sample": "8",
             "nb_frames": "540",
             "extradata_size": 51,
@@ -130,8 +130,8 @@
         "format_long_name": "QuickTime / MOV",
         "start_time": "0.000000",
         "duration": "18.005000",
-        "size": "5089381",
-        "bit_rate": "2261318",
+        "size": "5088183",
+        "bit_rate": "2260786",
         "probe_score": 100,
         "tags": {
             "major_brand": "isom",
@@ -148,17 +148,17 @@
 ```
       handler_name    : SoundHandler
       vendor_id       : [0][0][0][0]
-[Parsed_volumedetect_0 @ 0x7833a0002000] n_samples: 1728512
-[Parsed_volumedetect_0 @ 0x7833a0002000] mean_volume: -23.8 dB
-[Parsed_volumedetect_0 @ 0x7833a0002000] max_volume: -4.6 dB
-[Parsed_volumedetect_0 @ 0x7833a0002000] histogram_4db: 4
-[Parsed_volumedetect_0 @ 0x7833a0002000] histogram_5db: 80
-[Parsed_volumedetect_0 @ 0x7833a0002000] histogram_6db: 300
-[Parsed_volumedetect_0 @ 0x7833a0002000] histogram_7db: 750
-[Parsed_volumedetect_0 @ 0x7833a0002000] histogram_8db: 1442
-[out#0/null @ 0x5ecbd63c3c00] video:0KiB audio:3376KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
-size=N/A time=00:00:18.00 bitrate=N/A speed= 794x elapsed=0:00:00.02    
+[Parsed_volumedetect_0 @ 0x7f1a64002000] n_samples: 1728512
+[Parsed_volumedetect_0 @ 0x7f1a64002000] mean_volume: -23.8 dB
+[Parsed_volumedetect_0 @ 0x7f1a64002000] max_volume: -4.5 dB
+[Parsed_volumedetect_0 @ 0x7f1a64002000] histogram_4db: 4
+[Parsed_volumedetect_0 @ 0x7f1a64002000] histogram_5db: 80
+[Parsed_volumedetect_0 @ 0x7f1a64002000] histogram_6db: 298
+[Parsed_volumedetect_0 @ 0x7f1a64002000] histogram_7db: 748
+[Parsed_volumedetect_0 @ 0x7f1a64002000] histogram_8db: 1448
+[out#0/null @ 0x62efedca3c00] video:0KiB audio:3376KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+size=N/A time=00:00:18.00 bitrate=N/A speed= 951x elapsed=0:00:00.01    
 ```
 
 ## size
--rw-r--r-- 1 runner runner 5089381 Nov 28 23:18 outputs/ep01_cpu_clock.mp4
+-rw-r--r-- 1 runner runner 5088183 Nov 28 23:21 outputs/ep01_cpu_clock.mp4

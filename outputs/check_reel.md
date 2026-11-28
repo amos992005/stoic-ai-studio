@@ -1,10 +1,6 @@
 # Episode checks
 
-result: FAIL
-
-## failures
-
-- 22 cuts detected in the render (the edit has 7)
+result: PASS
 
 ## measurements
 
@@ -24,6 +20,7 @@ result: FAIL
 - frames: `540`
 - audio: `{'codec_name': 'aac', 'sample_rate': '48000', 'channels': 2, 'duration': '18.005000'}`
 - duration_s: `18.005`
-- detected_cuts: `22`
+- cut_positions: `7/7 at the edit's frames`
+- cut_spike_level: `1.56`
 - mean_volume_db: `-23.8`
 

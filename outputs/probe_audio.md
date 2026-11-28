@@ -1,19 +1,19 @@
 # audio probe
 
 ## remotion/public/voiceover.mp3
--rw------- 1 runner runner 99216 Nov 28 23:16 remotion/public/voiceover.mp3
+-rw------- 1 runner runner 99216 Nov 28 23:21 remotion/public/voiceover.mp3
 format_name=mp3
 duration=16.536000
 bit_rate=48000
 
 ## remotion/public/bg_music.wav
--rw-r--r-- 1 runner runner 1728044 Nov 28 23:16 remotion/public/bg_music.wav
+-rw-r--r-- 1 runner runner 1728044 Nov 28 23:20 remotion/public/bg_music.wav
 format_name=wav
 duration=18.000000
 bit_rate=768019
 
 ## remotion/public/captions.json
--rw-r--r-- 1 runner runner 2642 Nov 28 23:16 remotion/public/captions.json
+-rw-r--r-- 1 runner runner 2642 Nov 28 23:21 remotion/public/captions.json
 [
   {
     "text": "Inside",
