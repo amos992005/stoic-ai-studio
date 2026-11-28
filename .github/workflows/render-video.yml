@@ -115,6 +115,38 @@ jobs:
         # with no captions. The voiceover is fitted to the episode length here.
         run: python scripts/generate_audio.py --episode "$EPISODE" --force
 
+      - name: Inspect the generated audio
+        # Same reason as the video probe: when a gate trips, the numbers must
+        # be readable from git, not only from a log we cannot always fetch.
+        if: always()
+        run: |
+          {
+            echo "# audio probe"
+            echo
+            for f in remotion/public/voiceover.mp3 remotion/public/bg_music.wav \
+                     remotion/public/captions.json; do
+              echo "## $f"
+              if [ -f "$f" ]; then
+                ls -l "$f"
+                case "$f" in
+                  *.mp3|*.wav)
+                    ffprobe -v error -show_entries format=duration,bit_rate,format_name \
+                      -of default=noprint_wrappers=1 "$f" 2>&1 | head -12
+                    ;;
+                  *.json)
+                    head -c 400 "$f"; echo
+                    ;;
+                esac
+              else
+                echo "MISSING"
+              fi
+              echo
+            done
+            echo "## manifest"
+            head -c 2000 remotion/public/audio_manifest.json 2>&1 || true
+          } > outputs/probe_audio.md 2>&1 || true
+          cat outputs/probe_audio.md | head -60
+
       - name: Verify audio and captions before spending ten minutes on frames
         # Catches a truncated MP3, a voice too short for the timeline, a
         # caption file that lost a word, or a clipping music bed — in seconds.
@@ -250,7 +282,8 @@ jobs:
           mkdir -p outputs
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          for report in outputs/check_audio.md outputs/check_reel.md outputs/probe.md; do
+          for report in outputs/check_audio.md outputs/check_reel.md \
+                        outputs/probe.md outputs/probe_audio.md; do
             if [ -f "$report" ]; then
               git add -f "$report"
             fi
@@ -274,6 +307,7 @@ jobs:
             outputs/check_audio.md
             outputs/check_reel.md
             outputs/probe.md
+            outputs/probe_audio.md
             remotion/public/voiceover.mp3
             remotion/public/captions.json
             remotion/public/audio_manifest.json
