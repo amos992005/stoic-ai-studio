@@ -7,3 +7,9 @@
 edge-tts>=6.1.9
 numpy>=1.26
 scipy>=1.11
+# --arena and --verify -------------------------------------------------------
+# pillow: reads the candidate stills the arena scores (contrast, clipping).
+pillow>=10
+# av: decodes the rendered episode to count the cuts that actually made it into
+# the pixels. ffprobe reports container facts, not picture changes.
+av>=12
