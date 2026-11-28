@@ -5,11 +5,10 @@
 [audio] requesting en-US-AndrewMultilingualNeural @ +45% (45 words) …
 [audio]   attempt 1/3 failed (NoAudioReceived) — retrying in 2s
 [audio]   attempt 2/3 failed (NoAudioReceived) — retrying in 6s
-[audio]   en-US-AndrewMultilingualNeural refused: NoAudioReceived: No audio was received. Please verify that your parameters are correct.
-[audio] en-US-AndrewMultilingualNeural would not produce word timings — trying en-US-GuyNeural
-[audio] requesting en-US-GuyNeural @ +45% (45 words) …
-[audio]   -> 16.75s, 45 words (target 16.8s, window 15.9-17.6s)
-[audio] kept en-US-GuyNeural @ +45%: 16.75s, 98 KB
-[audio] wrote remotion/public/captions.json (45 words, last ends at 16155 ms)
+[audio]   -> 13.78s, 45 words (target 16.8s, window 15.9-17.6s)
+[audio]   en-US-AndrewMultilingualNeural reads this script in 13.78s at best, still inside the 17.6s ceiling — usable
+[audio] kept en-US-AndrewMultilingualNeural @ +45%: 13.78s, 81 KB
+[audio] warning: 13.78s is outside the 15.9-17.6s window; the outro will hold longer
+[audio] wrote remotion/public/captions.json (45 words, last ends at 13534 ms)
 [audio] wrote remotion/public/audio_manifest.json (status=complete)
-[audio] scenes: hook 0-106, clock 106-251, pipeline 251-402, outro 402-540
+[audio] scenes: hook 0-84, clock 84-207, pipeline 207-331, outro 331-540

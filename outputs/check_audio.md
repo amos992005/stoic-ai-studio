@@ -1,15 +1,19 @@
 # Episode checks
 
-result: PASS
+result: FAIL
+
+## failures
+
+- voiceover is 13.78s (>= 15.5s, no dead air)
 
 ## measurements
 
 - plan: `5 Billion Decisions Per Second`
-- plan_scenes: `{'hook': '0+106', 'clock': '106+145', 'pipeline': '251+151', 'outro': '402+138'}`
-- voice_seconds: `16.75`
-- voice_mean_db: `-21.8`
+- plan_scenes: `{'hook': '0+84', 'clock': '84+123', 'pipeline': '207+124', 'outro': '331+209'}`
+- voice_seconds: `13.78`
+- voice_mean_db: `-22.0`
 - caption_words: `45`
-- captions_end_s: `16.16`
+- captions_end_s: `13.53`
 - script_words: `45`
 - music_seconds: `18.0`
 
