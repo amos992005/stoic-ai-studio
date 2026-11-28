@@ -1,15 +1,21 @@
+[audio] candidate B · Hardware zoom · 41 words · 2.0s cuts
 [audio] numpy 2.4.6 · scipy ok · 48000 Hz · episode ep01 (5 Billion Decisions Per Second)
 [audio] wrote remotion/public/bg_music.wav (18.00s, 1688 KB)
 [audio] wrote remotion/public/whoosh.wav (0.85s, 80 KB)
 [audio] wrote remotion/public/pop.wav (0.22s, 21 KB)
-[audio] requesting en-US-AndrewMultilingualNeural @ +45% (45 words) …
-[audio]   -> 13.78s, 45 words (target 16.8s, window 15.9-17.6s)
-[audio]   en-US-AndrewMultilingualNeural is at 13.78s on +45%; extrapolating +19% for 16.8s
-[audio] requesting en-US-AndrewMultilingualNeural @ +19% (45 words) …
+[audio] requesting en-US-AndrewMultilingualNeural @ +12% (41 words) …
 [audio]   attempt 1/3 failed (NoAudioReceived) — retrying in 2s
 [audio]   attempt 2/3 failed (NoAudioReceived) — retrying in 6s
-[audio]   -> 16.63s, 45 words (target 16.8s, window 15.9-17.6s)
-[audio] kept en-US-AndrewMultilingualNeural @ +19%: 16.63s, 97 KB
-[audio] wrote remotion/public/captions.json (45 words, last ends at 16313 ms)
-[audio] wrote remotion/public/audio_manifest.json (status=complete)
-[audio] scenes: hook 0-98, clock 98-249, pipeline 249-399, outro 399-540
+[audio]   -> 17.83s, 41 words (target 16.8s, window 15.9-17.6s)
+[audio] requesting en-US-AndrewMultilingualNeural @ +45% (41 words) …
+[audio]   -> 13.27s, 41 words (target 16.8s, window 15.9-17.6s)
+[audio]   en-US-AndrewMultilingualNeural is at 13.27s on +45%; extrapolating +19% for 16.8s
+[audio] requesting en-US-AndrewMultilingualNeural @ +19% (41 words) …
+[audio]   attempt 1/3 failed (NoAudioReceived) — retrying in 2s
+[audio]   attempt 2/3 failed (NoAudioReceived) — retrying in 6s
+[audio]   en-US-AndrewMultilingualNeural refused: NoAudioReceived: No audio was received. Please verify that your parameters are correct.
+[audio] best take is en-US-AndrewMultilingualNeural @ +12% (17.83s) — re-synthesising it to disk
+[audio] requesting en-US-AndrewMultilingualNeural @ +12% (41 words) …
+[audio]   -> 17.83s, 41 words (target 16.8s, window 15.9-17.6s)
+[audio] kept en-US-AndrewMultilingualNeural @ +12%: 17.83s, 104 KB
+[audio] voiceover is 17.83s but the episode is 18.0s — it would be cut off mid-sentence

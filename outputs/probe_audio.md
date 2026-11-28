@@ -1,16 +1,19 @@
 # audio probe
 
 ## remotion/public/voiceover.mp3
-MISSING
+-rw------- 1 runner runner 106992 Nov 28 23:11 remotion/public/voiceover.mp3
+format_name=mp3
+duration=17.832000
+bit_rate=48000
 
 ## remotion/public/bg_music.wav
--rw-r--r-- 1 runner runner 1728044 Nov 28 23:07 remotion/public/bg_music.wav
+-rw-r--r-- 1 runner runner 1728044 Nov 28 23:10 remotion/public/bg_music.wav
 format_name=wav
 duration=18.000000
 bit_rate=768019
 
 ## remotion/public/captions.json
--rw-r--r-- 1 runner runner 3119 Nov 28 23:07 remotion/public/captions.json
+-rw-r--r-- 1 runner runner 3119 Nov 28 23:08 remotion/public/captions.json
 [
   {
     "text": "How",

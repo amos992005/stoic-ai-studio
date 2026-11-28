@@ -1,5 +1,28 @@
-Traceback (most recent call last):
-  File "/home/runner/work/stoic-ai-studio/stoic-ai-studio/scripts/arena_select.py", line 61, in <module>
-    from PIL import Image  # noqa: E402
-    ^^^^^^^^^^^^^^^^^^^^^
-ModuleNotFoundError: No module named 'PIL'
+rendering candidate stills
+  rendering A f000 …
+    ok -> remotion/public/arena/A_f000.png (956 KB)
+  rendering A f045 …
+    ok -> remotion/public/arena/A_f045.png (880 KB)
+  rendering B f000 …
+    ok -> remotion/public/arena/B_f000.png (959 KB)
+  rendering B f045 …
+    ok -> remotion/public/arena/B_f045.png (881 KB)
+  rendering C f000 …
+    ok -> remotion/public/arena/C_f000.png (970 KB)
+  rendering C f045 …
+    ok -> remotion/public/arena/C_f045.png (892 KB)
+wrote outputs/arena_scoreboard.md and outputs/arena_scoreboard.json
+
+  ARENA · hook and pacing
+  --------------------------------------------------------------
+                              B               C               A
+      contrast             1.00            1.00            1.00
+      clipping             1.00            1.00            1.00
+         punch             0.69            0.62            0.00
+     audio fit             1.00            1.00            1.00
+         TOTAL            0.925           0.910           0.760
+  --------------------------------------------------------------
+  WINNER: B · Hardware zoom
+          "Inside a 5 GHz silicon brain."
+
+recorded winner B -> remotion/public/episode_candidates.winner.json
