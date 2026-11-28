@@ -5,7 +5,7 @@
   "engine": "Remotion 4 (React/TypeScript), CPU render",
   "audio": "edge-tts voiceover + procedural numpy/scipy music and SFX",
   "file": "outputs/ep01_cpu_clock.mp4",
-  "size_mb": 4.91,
+  "size_mb": 4.86,
   "video": {
     "codec": "h264",
     "profile": "High",
@@ -28,26 +28,26 @@
     "words": 45,
     "span_ms": [
       84,
-      16155
+      16313
     ],
     "source": "edge-tts WordBoundary events"
   },
   "scenes": {
     "hook": {
       "from": 0,
-      "duration": 106
+      "duration": 98
     },
     "clock": {
-      "from": 106,
-      "duration": 145
-    },
-    "pipeline": {
-      "from": 251,
+      "from": 98,
       "duration": 151
     },
+    "pipeline": {
+      "from": 249,
+      "duration": 150
+    },
     "outro": {
-      "from": 402,
-      "duration": 138
+      "from": 399,
+      "duration": 141
     }
   }
 }
