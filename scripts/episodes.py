@@ -87,10 +87,12 @@ EPISODES: Dict[str, Dict[str, Any]] = {
         #: scoreboard can estimate delivery from. The fit starts here.
         "arena_rate": "+12%",
         "arena_rate_percent": 12.0,
-        #: Measured: Andrew reads 45 words in 19.97 s at "+0%", i.e. ~2.25
-        #: words/s. Candidate scripts are sized against this so the selected
-        #: one lands inside the window before a single byte is synthesised.
-        "reference_words_per_second": 2.253,
+        #: Measured twice, on the runner, and both times slower than a naive
+        #: estimate: Andrew reads 41 words in 19.97 s at "+0%" (2.05 w/s), which
+        #: is 17.83 s at "+12%" — not the 16.25 s a 2.25 w/s assumption gave.
+        #: Candidate scripts are sized against this so the selected one lands
+        #: inside the window before a single byte is synthesised.
+        "reference_words_per_second": 2.053,
         #: Music tempo. 128 BPM is the "punchy" tier and is a property of the
         #: bed, not of the candidate: every candidate is cut to the same track.
         "music_bpm": 128.0,

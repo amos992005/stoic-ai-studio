@@ -11,8 +11,8 @@
     "SILICON BRAIN"
   ],
   "cut_seconds": 2.0,
-  "script": "Inside a five gigahertz silicon brain. Five billion clock ticks every second, each one doing work. Each tick: fetch the instruction, decode what it means, execute it. Fetch. Decode. Execute. Not magic, just timing. Follow for how the world actually works.",
-  "word_count": 41,
+  "script": "Inside a five gigahertz silicon brain. Five billion clock ticks every second, each one doing work. Each tick does three things: fetch, decode, execute. Fetch. Decode. Execute. Not magic, just timing. Follow for how the world actually works.",
+  "word_count": 38,
   "shots": [
     "circuit-zoom",
     "die-closeup",
@@ -23,7 +23,7 @@
     "stage-decode",
     "outro-cta"
   ],
-  "chosen_at": "2026-11-28T23:04:33Z",
+  "chosen_at": "2026-11-28T23:12:36Z",
   "scores": {
     "episode": "ep01",
     "criteria": {
@@ -44,7 +44,7 @@
       "audio fit: every candidate scored 1.00. This criterion gates the field rather than ranking it \u2014 nothing was near the floor."
     ],
     "delivery": {
-      "words_per_second": 2.523,
+      "words_per_second": 2.299,
       "window_s": [
         15.9,
         17.6
@@ -60,7 +60,7 @@
         "hook_words": 6,
         "cut_seconds": 2.0,
         "shots": 8,
-        "script_words": 41,
+        "script_words": 38,
         "score": {
           "contrast": 1.0,
           "clipping": 1.0,
@@ -74,7 +74,7 @@
           "mean_contrast": 20.25,
           "clipped_boxes": [],
           "layout_overflows": [],
-          "estimated_voice_s": 16.25,
+          "estimated_voice_s": 16.53,
           "audio_fit_note": "inside the window",
           "hook_opens_with": "inside"
         },
@@ -277,7 +277,7 @@
         "hook_words": 7,
         "cut_seconds": 1.5,
         "shots": 8,
-        "script_words": 42,
+        "script_words": 40,
         "score": {
           "contrast": 1.0,
           "clipping": 1.0,
@@ -291,7 +291,7 @@
           "mean_contrast": 20.25,
           "clipped_boxes": [],
           "layout_overflows": [],
-          "estimated_voice_s": 16.64,
+          "estimated_voice_s": 17.4,
           "audio_fit_note": "inside the window",
           "hook_opens_with": "1995"
         },
@@ -494,7 +494,7 @@
         "hook_words": 9,
         "cut_seconds": 1.8,
         "shots": 8,
-        "script_words": 41,
+        "script_words": 38,
         "score": {
           "contrast": 1.0,
           "clipping": 1.0,
@@ -508,7 +508,7 @@
           "mean_contrast": 20.25,
           "clipped_boxes": [],
           "layout_overflows": [],
-          "estimated_voice_s": 16.25,
+          "estimated_voice_s": 16.53,
           "audio_fit_note": "inside the window",
           "hook_opens_with": "your"
         },
@@ -706,6 +706,5 @@
     ],
     "unscored": [],
     "winner": "B"
-  },
-  "note": "Provisional: recorded from a layout-only scoring pass before a browser was available. CI re-runs the arena with real stills and overwrites this."
+  }
 }

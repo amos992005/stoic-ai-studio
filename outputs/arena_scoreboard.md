@@ -7,10 +7,10 @@ winner: **B** (Hardware zoom)
 | name | Hardware zoom | Then vs now | Curiosity shock |
 | hook | _Inside a 5 GHz silicon brain._ | _1995 vs 2026: how 5 GHz actually works._ | _Your CPU makes 5 BILLION decisions before you blink._ |
 | cut | 2.0s × 8 shots | 1.5s × 8 shots | 1.8s × 8 shots |
-| contrast | 1.00 (worst 12.61:1) | 1.00 (worst 12.61:1) | 1.00 (worst 12.61:1) |
+| contrast | 1.00 (worst 20.25:1) | 1.00 (worst 20.25:1) | 1.00 (worst 20.25:1) |
 | clipping | clean | clean | clean |
 | punch | 0.69 (6 words) | 0.62 (7 words) | 0.00 (9 words) |
-| audio fit | 1.00 (16.25s) | 1.00 (16.64s) | 1.00 (16.25s) |
+| audio fit | 1.00 (16.53s) | 1.00 (17.4s) | 1.00 (16.53s) |
 | **total** | **0.925** | **0.910** | **0.760** |
 
 ## criteria
@@ -28,6 +28,6 @@ winner: **B** (Hardware zoom)
 
 ## measurements
 
-- **B** · mean contrast 18.04:1 · voice 16.25s (inside the window) · opens with _inside_
-- **C** · mean contrast 18.02:1 · voice 16.64s (inside the window) · opens with _1995_
-- **A** · mean contrast 18.02:1 · voice 16.25s (inside the window) · opens with _your_
+- **B** · mean contrast 20.25:1 · voice 16.53s (inside the window) · opens with _inside_
+- **C** · mean contrast 20.25:1 · voice 17.4s (inside the window) · opens with _1995_
+- **A** · mean contrast 20.25:1 · voice 16.53s (inside the window) · opens with _your_

@@ -54,8 +54,8 @@ CANDIDATES: Dict[str, Dict[str, Any]] = {
             "cut_seconds": 1.8,
             "script": (
                 "Your CPU makes five billion decisions before you blink. "
-                "Five gigahertz means five billion ticks every second. "
-                "Every tick: fetch, decode, execute, all inside one clock cycle. "
+                "Five gigahertz: five billion ticks every second. "
+                "Every tick does three things: fetch, decode, execute. "
                 "Fetch. Decode. Execute. "
                 "Not magic, just timing. "
                 "Follow for how the world actually works."
@@ -79,7 +79,7 @@ CANDIDATES: Dict[str, Dict[str, Any]] = {
             "script": (
                 "Inside a five gigahertz silicon brain. "
                 "Five billion clock ticks every second, each one doing work. "
-                "Each tick: fetch the instruction, decode what it means, execute it. "
+                "Each tick does three things: fetch, decode, execute. "
                 "Fetch. Decode. Execute. "
                 "Not magic, just timing. "
                 "Follow for how the world actually works."
@@ -100,10 +100,10 @@ CANDIDATES: Dict[str, Dict[str, Any]] = {
             "script": (
                 "1995: one hundred megahertz. "
                 "2026: five gigahertz. "
-                "Fifty times faster, same three steps. "
-                "Fetch the instruction, decode what it means, execute it. "
+                "Fifty times faster, same three steps: "
+                "fetch the instruction, decode what it means, execute it. "
                 "Fetch. Decode. Execute. "
-                "More transistors, same rhythm, same clock. "
+                "More transistors, same rhythm. "
                 "Not magic, just timing. "
                 "Follow for how the world actually works."
             ),
