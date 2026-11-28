@@ -524,19 +524,29 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
     """
     Synthesise the episode voiceover, fitting it to the target length.
 
-    The rate is the only lever: the script is fixed, so if the first pass comes
-    back too short the voice is slowed down and re-synthesised, up to the
-    candidates in the plan. Every attempt's words go through the same path, so
-    the captions always match the file that was finally kept.
+    Two things are being fitted, in this order:
+
+    *voice* — a voice that will not emit per-word metadata cannot drive this
+    composition, so the preferred voice is tried first and the plan's fallbacks
+    after it. Downgrading to sentence boundaries instead would cost the
+    captions, which are the whole point of this pipeline.
+
+    *rate* — the script is fixed, so if a take comes back too short the voice is
+    slowed down and re-synthesised. Every attempt's words go through the same
+    path, so the captions always describe the file that was finally kept.
 
     Returns a record for the manifest and the plan JSON, including the word
     timings so the caller can write ``captions.json`` from the kept take.
     """
-    voice = plan["voice"]
     text: str = plan["voiceover"]
     low, high = plan["voice_window_s"]
     target = float(plan["target_voice_s"])
     candidates: List[str] = list(plan["rate_candidates"])
+    preferred = plan["voice"]
+    voices: List[str] = [preferred]
+    for fallback in plan.get("voice_fallbacks", ()):
+        if fallback not in voices:
+            voices.append(fallback)
 
     if VOICE_FILE.is_file() and CAPTIONS_FILE.is_file() and not force:
         seconds = _probe_seconds(VOICE_FILE)
@@ -545,49 +555,70 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
             log(f"voiceover.mp3 and captions.json already present "
                 f"({seconds:.2f}s, {len(captions)} words) — reusing them "
                 f"(pass --force to regenerate)")
-            return {"voice": voice, "seconds": round(seconds, 3), "reused": True,
-                    "text": text, "rate": None, "words": captions,
-                    "attempts": []}
+            return {"voice": preferred, "seconds": round(seconds, 3),
+                    "reused": True, "text": text, "rate": None,
+                    "words": captions, "attempts": []}
         log(f"cached voiceover is {seconds:.2f}s, outside {low:.1f}-{high:.1f}s "
             f"— regenerating")
 
     attempts: List[Dict[str, Any]] = []
     best: Optional[Dict[str, Any]] = None
 
-    for rate in candidates:
+    def take(voice: str, rate: str) -> Optional[Tuple[int, List[Dict[str, Any]]]]:
+        """
+        One synthesis attempt, or ``None`` if this voice refuses.
+
+        The loop is written against "refuses" rather than "raised" because the
+        failure mode is not an error: the endpoint ends the turn with no audio
+        and edge-tts calls it NoAudioReceived.
+        """
         log(f"requesting {voice} @ {rate} ({len(text.split())} words) …")
         try:
-            written, words = synthesise(text, voice, rate, VOICE_FILE)
+            return synthesise(text, voice, rate, VOICE_FILE)
         except SystemExit:
             raise
-        except Exception as exc:  # network, auth, rate limit, protocol change
-            raise SystemExit(
-                f"[audio] voiceover synthesis failed at {rate} after "
-                f"{len(attempts) + 1} request(s): "
-                f"{type(exc).__name__}: {exc}\n[audio] {VOICE_HINT}") from exc
+        except Exception as exc:  # auth, protocol change, withdrawn voice
+            log(f"  {voice} refused: {type(exc).__name__}: {exc}")
+            return None
 
-        seconds = _probe_seconds(VOICE_FILE)
-        if seconds == 0.0:
-            # No ffprobe: fall back to the last word's end, which is the best
-            # available estimate of how long the speech runs.
-            seconds = words[-1]["endMs"] / 1000.0
-            log(f"no ffprobe — using the last word boundary as the duration")
+    for index, voice in enumerate(voices):
+        if index:
+            log(f"{voices[0]} would not speak with word boundaries — trying {voice}")
+        spoke = False
+        for rate in candidates:
+            result = take(voice, rate)
+            if result is None:
+                break
+            spoke = True
+            written, words = result
 
-        attempt = {"rate": rate, "seconds": round(seconds, 3),
-                   "words": len(words), "bytes": written}
-        attempts.append(attempt)
-        log(f"  -> {seconds:.2f}s, {len(words)} words "
-            f"(target {target:.1f}s, window {low:.1f}-{high:.1f}s)")
+            seconds = _probe_seconds(VOICE_FILE)
+            if seconds == 0.0:
+                # No ffprobe: fall back to the last word's end, which is the
+                # best available estimate of how long the speech runs.
+                seconds = words[-1]["endMs"] / 1000.0
+                log("no ffprobe — using the last word boundary as the duration")
 
-        score = abs(seconds - target)
-        if best is None or score < best["score"]:
-            best = {"score": score, "rate": rate, "seconds": seconds,
-                    "words": words, "bytes": written}
-        if low <= seconds <= high:
+            attempts.append({"voice": voice, "rate": rate,
+                             "seconds": round(seconds, 3),
+                             "words": len(words), "bytes": written})
+            log(f"  -> {seconds:.2f}s, {len(words)} words "
+                f"(target {target:.1f}s, window {low:.1f}-{high:.1f}s)")
+
+            score = abs(seconds - target)
+            if best is None or score < best["score"]:
+                best = {"score": score, "voice": voice, "rate": rate,
+                        "seconds": seconds, "words": words, "bytes": written}
+            if low <= seconds <= high:
+                break
+        if spoke:
             break
 
     if best is None:
-        raise SystemExit("[audio] no voiceover was produced")
+        raise SystemExit(
+            "[audio] no voice produced a voiceover; every one of "
+            f"{', '.join(voices)} either failed or refused word-level timings\n"
+            f"[audio] {VOICE_HINT}")
 
     # Adaptive fallback: if every candidate came back short, slow the voice
     # down by the ratio needed to hit the target and try once more. Measured
@@ -605,29 +636,33 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
             break
         log(f"closest take is {best['seconds']:.2f}s; retrying at {rate} to "
             f"reach {target:.1f}s")
-        try:
-            written, words = synthesise(text, voice, rate, VOICE_FILE)
-        except Exception as exc:
-            log(f"  adaptive retry failed: {type(exc).__name__}: {exc}")
+        result = take(best["voice"], rate)
+        if result is None:
             break
+        written, words = result
         seconds = _probe_seconds(VOICE_FILE) or words[-1]["endMs"] / 1000.0
-        attempts.append({"rate": rate, "seconds": round(seconds, 3),
+        attempts.append({"voice": best["voice"], "rate": rate,
+                         "seconds": round(seconds, 3),
                          "words": len(words), "bytes": written})
         log(f"  -> {seconds:.2f}s")
         if abs(seconds - target) < abs(best["seconds"] - target):
-            best = {"score": abs(seconds - target), "rate": rate,
-                    "seconds": seconds, "words": words, "bytes": written}
+            best = {"score": abs(seconds - target), "voice": best["voice"],
+                    "rate": rate, "seconds": seconds, "words": words,
+                    "bytes": written}
 
     # Re-synthesise the winner if it was not the last take written to disk.
-    if best["rate"] != attempts[-1]["rate"]:
-        log(f"best take is {best['rate']} ({best['seconds']:.2f}s) — "
-            f"re-synthesising it to disk")
-        written, words = synthesise(text, voice, best["rate"], VOICE_FILE)
-        best["words"], best["bytes"] = words, written
-        best["seconds"] = _probe_seconds(VOICE_FILE) or words[-1]["endMs"] / 1000.0
+    if best["rate"] != attempts[-1]["rate"] or best["voice"] != attempts[-1]["voice"]:
+        log(f"best take is {best['voice']} @ {best['rate']} "
+            f"({best['seconds']:.2f}s) — re-synthesising it to disk")
+        result = take(best["voice"], best["rate"])
+        if result is not None:
+            written, words = result
+            best["words"], best["bytes"] = words, written
+            best["seconds"] = (_probe_seconds(VOICE_FILE)
+                               or words[-1]["endMs"] / 1000.0)
 
     seconds = float(best["seconds"])
-    log(f"kept {best['rate']}: {seconds:.2f}s, "
+    log(f"kept {best['voice']} @ {best['rate']}: {seconds:.2f}s, "
         f"{VOICE_FILE.stat().st_size / 1024:.0f} KB")
 
     if not (low <= seconds <= high):
@@ -642,9 +677,10 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
         log(f"warning: {seconds:.2f}s is outside the "
             f"{low:.1f}-{high:.1f}s window; the outro will hold longer")
 
-    return {"voice": voice, "seconds": round(seconds, 3), "reused": False,
-            "text": text, "rate": best["rate"], "words": best["words"],
-            "attempts": attempts, "bytes": best["bytes"]}
+    return {"voice": best["voice"], "seconds": round(seconds, 3),
+            "reused": False, "text": text, "rate": best["rate"],
+            "words": best["words"], "attempts": attempts,
+            "bytes": best["bytes"]}
 
 
 # --------------------------------------------------------------------------- #

@@ -64,6 +64,13 @@ EPISODES: Dict[str, Dict[str, Any]] = {
             "Follow for how the world actually works."
         ),
         "voice": "en-US-AndrewMultilingualNeural",
+        #: Voices to fall back to, in order, if the preferred one will not emit
+        #: per-word metadata. Measured: AndrewMultilingualNeural speaks fine at
+        #: SentenceBoundary but returns an empty turn at WordBoundary, and since
+        #: word timings drive the captions the voice is what has to give. Guy is
+        #: the closest match in register (calm, mid-low, documentary); Aria is the
+        #: backstop if the whole male subset is refusing metadata that day.
+        "voice_fallbacks": ("en-US-GuyNeural", "en-US-AriaNeural"),
         #: Voiceover must land in this window; the audio stage re-synthesises
         #: at a different rate until it does.
         "voice_window_s": (15.9, 17.6),
