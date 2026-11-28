@@ -1,10 +1,13 @@
 # audio probe
 
 ## remotion/public/voiceover.mp3
-MISSING
+-rw------- 1 runner runner 123552 Nov 28 22:12 remotion/public/voiceover.mp3
+format_name=mp3
+duration=20.592000
+bit_rate=48000
 
 ## remotion/public/bg_music.wav
--rw-r--r-- 1 runner runner 1728044 Nov 28 22:08 remotion/public/bg_music.wav
+-rw-r--r-- 1 runner runner 1728044 Nov 28 22:11 remotion/public/bg_music.wav
 format_name=wav
 duration=18.000000
 bit_rate=768019
