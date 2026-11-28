@@ -122,6 +122,15 @@ jobs:
           python scripts/generate_audio.py --episode "$EPISODE" --force \
             2>&1 | tee outputs/generate_audio.log
 
+      - name: Diagnose a failed synthesis
+        # Only when the step above failed, and only to answer one question: did
+        # the endpoint refuse this request shape, or refuse this runner?
+        if: failure()
+        continue-on-error: true
+        run: |
+          mkdir -p outputs
+          python scripts/tts_doctor.py 2>&1 | tee outputs/tts_doctor.log || true
+
       - name: Inspect the generated audio
         # Same reason as the video probe: when a gate trips, the numbers must
         # be readable from git, not only from a log we cannot always fetch.
@@ -291,7 +300,8 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           for report in outputs/check_audio.md outputs/check_reel.md \
                         outputs/probe.md outputs/probe_audio.md \
-                        outputs/generate_audio.log; do
+                        outputs/generate_audio.log outputs/tts_doctor.md \
+                        outputs/tts_doctor.log; do
             if [ -f "$report" ]; then
               git add -f "$report"
             fi
@@ -317,6 +327,8 @@ jobs:
             outputs/probe.md
             outputs/probe_audio.md
             outputs/generate_audio.log
+            outputs/tts_doctor.md
+            outputs/tts_doctor.log
             remotion/public/voiceover.mp3
             remotion/public/captions.json
             remotion/public/audio_manifest.json

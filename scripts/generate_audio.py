@@ -43,6 +43,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import wave
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -408,14 +409,39 @@ def _ms(delta) -> int:
     return int(round(delta.total_seconds() * 1000))
 
 
+#: Failures worth retrying rather than reporting. The endpoint occasionally
+#: accepts the connection and then ends the turn with no audio at all — there is
+#: no error code to inspect, so the only remedy is to ask again.
+TRANSIENT_TTS_ERRORS = (
+    "NoAudioReceived",
+    "WebSocketError",
+    "ClientError",
+    "ServerDisconnectedError",
+    "ServerTimeoutError",
+    "TimeoutError",
+    "ConnectionResetError",
+)
+
+#: Seconds to wait before each retry. Short enough that three attempts fit
+#: inside a CI step, long enough to clear a one-second throttle.
+RETRY_BACKOFF_S = (2.0, 6.0)
+
+
 def synthesise(
     text: str,
     voice: str,
     rate: str,
     destination: Path,
+    attempts: int = 3,
 ) -> Tuple[int, List[Dict[str, Any]]]:
     """
     Speak ``text`` into ``destination`` and return the word timings.
+
+    Retries transient failures. ``edge-tts`` reports an empty turn as
+    ``NoAudioReceived`` with no status code, and the service does return empty
+    turns under load, so a single failed request is not evidence that the
+    request was wrong. Each retry opens a fresh websocket, which is also what
+    picks up a re-generated ``Sec-MS-GEC`` token.
 
     ``boundary="WordBoundary"`` is what makes edge-tts emit per-word metadata;
     the default is sentence-level, which cannot drive a word-by-word overlay.
@@ -426,6 +452,34 @@ def synthesise(
     Streaming goes to a temporary file first: a mid-stream network failure must
     not leave a truncated MP3 that looks like a finished voiceover.
     """
+    _install_edge_tts()
+    import edge_tts
+    last_error: Optional[BaseException] = None
+    for attempt in range(1, max(1, attempts) + 1):
+        try:
+            return _synthesise_once(text, voice, rate, destination)
+        except SystemExit:
+            raise
+        except BaseException as exc:  # noqa: BLE001 - retried below or re-raised
+            last_error = exc
+            name = type(exc).__name__
+            retryable = any(key in name for key in TRANSIENT_TTS_ERRORS)
+            if not retryable or attempt >= max(1, attempts):
+                raise
+            wait = RETRY_BACKOFF_S[min(attempt - 1, len(RETRY_BACKOFF_S) - 1)]
+            log(f"  attempt {attempt}/{attempts} failed ({name}) — retrying in "
+                f"{wait:.0f}s")
+            time.sleep(wait)
+    raise last_error if last_error else SystemExit("[audio] no voiceover")
+
+
+def _synthesise_once(
+    text: str,
+    voice: str,
+    rate: str,
+    destination: Path,
+) -> Tuple[int, List[Dict[str, Any]]]:
+    """One synthesis attempt. Raises whatever ``edge-tts`` raised."""
     _install_edge_tts()
     import edge_tts
 
@@ -508,8 +562,9 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
             raise
         except Exception as exc:  # network, auth, rate limit, protocol change
             raise SystemExit(
-                f"[audio] voiceover synthesis failed: {type(exc).__name__}: "
-                f"{exc}\n[audio] {VOICE_HINT}") from exc
+                f"[audio] voiceover synthesis failed at {rate} after "
+                f"{len(attempts) + 1} request(s): "
+                f"{type(exc).__name__}: {exc}\n[audio] {VOICE_HINT}") from exc
 
         seconds = _probe_seconds(VOICE_FILE)
         if seconds == 0.0:
