@@ -505,56 +505,88 @@ def check_arena(check: Checker, plan: Dict[str, Any]) -> None:
 # --------------------------------------------------------------------------- #
 
 
-def detect_cuts(path: Path) -> Optional[int]:
+def frame_differences(path: Path) -> Optional[List[float]]:
     """
-    Count the hard cuts in a rendered file, from the pixels.
+    Mean grey difference between each frame and the one before it.
 
-    The threshold is derived from this repository's own reference reel rather
-    than guessed. Measured on the four-scene cut, in mean grey difference on a
-    0-255 scale:
-
-    =======================  ==========
-    its three real cuts      7.11, 7.90, 9.99
-    highest in-scene frame   6.61
-    median frame            0.77
-    =======================  ==========
-
-    ``CUT_THRESHOLD = 6.85`` sits in that gap. A tighter threshold counts the
-    frame before a cut (the outgoing shot's last spring frame); a looser one
-    starts counting the flash on a cut as a second cut.
-
-    This deliberately does not use ffmpeg's ``scene`` score: its scale is
-    undocumented, so a threshold for it could be neither justified nor
-    re-checked. A mean absolute difference is a number this file can explain,
-    and the same measurement can be reproduced without ffmpeg.
-
-    Decodes full size but strides every 4th pixel: same picture, 1/16 of the
-    arithmetic, and no dependence on a scaler.
+    Decoded full size but strided to 1/4 in each axis: same picture, 1/16 of
+    the arithmetic, and no dependence on a scaler. Returns one value per frame
+    after the first, or None if PyAV is unavailable.
     """
     try:
-        import av  # PyAV ships with this project's tooling
+        import av
         import numpy as np
     except ImportError:
         return None
+    differences: List[float] = []
     previous = None
-    cuts = 0
     try:
-        container = av.open(str(path))
-        for index, frame in enumerate(container.decode(video=0)):
-            # Decode full-size but stride every 4th pixel: same picture, 1/16
-            # of the arithmetic, and no dependence on PyAV's scaler.
+        for frame in av.open(str(path)).decode(video=0):
             rgb = frame.to_ndarray(format="rgb24")[::4, ::4].astype(np.int16)
-            current = (rgb[:, :, 0] * 77 + rgb[:, :, 1] * 151
-                       + rgb[:, :, 2] * 28) >> 8
-            if previous is not None and previous.shape == current.shape:
-                if float(np.abs(current - previous).mean()) > CUT_THRESHOLD:
-                    cuts += 1
-            previous = current
-            if index > 1200:
-                break
+            grey = (rgb[:, :, 0] * 77 + rgb[:, :, 1] * 151 + rgb[:, :, 2] * 28) >> 8
+            if previous is not None and previous.shape == grey.shape:
+                differences.append(float(np.abs(grey - previous).mean()))
+            previous = grey
     except Exception:
         return None
-    return cuts
+    return differences
+
+
+def check_cut_positions(
+    check: Checker, path: Path, expected: Sequence[int]
+) -> Dict[str, Any]:
+    """
+    Verify the picture changes at the frames the edit says it does.
+
+    An earlier version counted the frames whose difference exceeded a fixed
+    threshold and compared the count to the number of cuts. That was measured
+    wrong the moment the edit changed: this reel has a camera push and a flash
+    on every cut, so more frames cross any fixed line and the count inflated to
+    22 against an edit of 7 — a correct reel reported as broken.
+
+    Counting was the wrong question. What matters is *where* the picture
+    changes, and a cut is defined by its position in the edit. So each expected
+    cut is checked for a spike of motion around it: a cut frame differs far
+    more from its predecessor than the reel's typical frame does. That is
+    scale-free — it does not care how much motion the edit has — and it fails
+    for the reason worth failing: the render does not cut where the edit says.
+
+    Returns the measurements so they appear on the scoreboard either way.
+    """
+    differences = frame_differences(path)
+    if differences is None:
+        print("  note PyAV unavailable — skipped the cut-position check")
+        return {}
+    if not differences:
+        check.want(False, "the render could be decoded to check its cuts")
+        return {}
+
+    import numpy as np
+
+    values = np.array(differences, dtype=float)
+    median = float(np.median(values))
+    # A spike is motion clearly above the reel's own rhythm. The absolute floor
+    # only stops a near-static reel from calling compression noise a cut.
+    spike_level = max(median * 2.5, median + 1.0)
+    spikes = {index + 1 for index, value in enumerate(values) if value > spike_level}
+
+    matched: List[int] = []
+    missed: List[int] = []
+    for cut in expected:
+        # +-2 frames: an h264 encoder can place a keyframe's first difference a
+        # frame either side of the composition's cut.
+        if any((cut + offset) in spikes for offset in (0, -1, 1, -2, 2)):
+            matched.append(cut)
+        else:
+            missed.append(cut)
+
+    check.note("cut_positions", f"{len(matched)}/{len(expected)} at the edit's frames")
+    check.note("cut_spike_level", round(spike_level, 2))
+    check.want(
+        not missed,
+        f"the picture cuts at all {len(expected)} of the edit's frames"
+        + ("" if not missed else f" (missing at {missed})"))
+    return {"matched": matched, "missed": missed, "spike_level": spike_level}
 
 
 def check_video(check: Checker, plan: Dict[str, Any]) -> None:
@@ -625,17 +657,12 @@ def check_video(check: Checker, plan: Dict[str, Any]) -> None:
 
     # ---- the edit is really in the file ----
     # Everything above could pass on a reel with the right length and the wrong
-    # cut. `ffmpeg`'s scene score is the only measurement of the *picture*
-    # changing, so the shots are counted from the rendered frames.
-    detected = detect_cuts(output)
-    check.note("detected_cuts", detected)
-    if detected is not None:
-        expected = len(re.findall(r"\{ index: \d+, from: \d+",
-                                  (SRC / "episodes" / f"{plan['episode']}.shots.ts")
-                                  .read_text(encoding="utf-8"))) - 1
-        check.want(abs(detected - expected) <= 2,
-                   f"{detected} cuts detected in the render "
-                   f"(the edit has {expected})")
+    # cut, so the shots are located in the rendered frames.
+    shots_file = SRC / "episodes" / f"{plan['episode']}.shots.ts"
+    if shots_file.is_file():
+        starts = [int(m) for m in re.findall(r'from: (\d+), duration:', 
+                                            shots_file.read_text(encoding="utf-8"))]
+        check_cut_positions(check, output, starts[1:])
 
     volume = mean_volume_db(output)
     check.note("mean_volume_db", volume)
