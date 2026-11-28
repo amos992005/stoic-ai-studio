@@ -10,9 +10,12 @@
   "height": 1920,
   "durationInFrames": 540,
   "durationSeconds": 18.0,
-  "voiceSeconds": 16.8,
-  "wordCount": 0,
-  "captionSpanMs": null,
+  "voiceSeconds": 16.752,
+  "wordCount": 45,
+  "captionSpanMs": [
+    84,
+    16155
+  ],
   "scenes": {
     "hook": {
       "from": 0,
@@ -20,15 +23,15 @@
     },
     "clock": {
       "from": 106,
-      "duration": 146
+      "duration": 145
     },
     "pipeline": {
-      "from": 252,
+      "from": 251,
       "duration": 151
     },
     "outro": {
-      "from": 403,
-      "duration": 137
+      "from": 402,
+      "duration": 138
     }
   },
   "audio": {
@@ -48,6 +51,255 @@
       "file": "pop.wav",
       "scene": "clock/pipeline"
     },
-    "voiceover": null
+    "voiceover": {
+      "voice": "en-US-GuyNeural",
+      "seconds": 16.752,
+      "reused": false,
+      "text": "How does a chip make five billion decisions every second? A clock ticks five billion times. Each tick: fetch the instruction, decode what it means, execute it. Fetch. Decode. Execute. Not magic, just timing. That is five gigahertz. Follow for how the world actually works.",
+      "rate": "+45%",
+      "attempts": [
+        {
+          "voice": "en-US-GuyNeural",
+          "rate": "+45%",
+          "seconds": 16.752,
+          "words": 45,
+          "bytes": 100512,
+          "words_list": [
+            {
+              "text": "How",
+              "startMs": 84,
+              "endMs": 214
+            },
+            {
+              "text": "does",
+              "startMs": 222,
+              "endMs": 343
+            },
+            {
+              "text": "a",
+              "startMs": 360,
+              "endMs": 395
+            },
+            {
+              "text": "chip",
+              "startMs": 403,
+              "endMs": 602
+            },
+            {
+              "text": "make",
+              "startMs": 610,
+              "endMs": 748
+            },
+            {
+              "text": "five",
+              "startMs": 766,
+              "endMs": 981
+            },
+            {
+              "text": "billion",
+              "startMs": 998,
+              "endMs": 1231
+            },
+            {
+              "text": "decisions",
+              "startMs": 1248,
+              "endMs": 1636
+            },
+            {
+              "text": "every",
+              "startMs": 1645,
+              "endMs": 1800
+            },
+            {
+              "text": "second",
+              "startMs": 1817,
+              "endMs": 2162
+            },
+            {
+              "text": "A",
+              "startMs": 2750,
+              "endMs": 2845
+            },
+            {
+              "text": "clock",
+              "startMs": 2862,
+              "endMs": 3069
+            },
+            {
+              "text": "ticks",
+              "startMs": 3086,
+              "endMs": 3259
+            },
+            {
+              "text": "five",
+              "startMs": 3267,
+              "endMs": 3457
+            },
+            {
+              "text": "billion",
+              "startMs": 3474,
+              "endMs": 3716
+            },
+            {
+              "text": "times",
+              "startMs": 3733,
+              "endMs": 4078
+            },
+            {
+              "text": "Each",
+              "startMs": 4672,
+              "endMs": 4853
+            },
+            {
+              "text": "tick",
+              "startMs": 4871,
+              "endMs": 5052
+            },
+            {
+              "text": "fetch",
+              "startMs": 5198,
+              "endMs": 5371
+            },
+            {
+              "text": "the",
+              "startMs": 5388,
+              "endMs": 5448
+            },
+            {
+              "text": "instruction",
+              "startMs": 5457,
+              "endMs": 5871
+            },
+            {
+              "text": "decode",
+              "startMs": 5991,
+              "endMs": 6259
+            },
+            {
+              "text": "what",
+              "startMs": 6276,
+              "endMs": 6371
+            },
+            {
+              "text": "it",
+              "startMs": 6388,
+              "endMs": 6457
+            },
+            {
+              "text": "means",
+              "startMs": 6466,
+              "endMs": 6690
+            },
+            {
+              "text": "execute",
+              "startMs": 6810,
+              "endMs": 7155
+            },
+            {
+              "text": "it",
+              "startMs": 7164,
+              "endMs": 7293
+            },
+            {
+              "text": "Fetch",
+              "startMs": 7905,
+              "endMs": 8319
+            },
+            {
+              "text": "Decode",
+              "startMs": 8914,
+              "endMs": 9397
+            },
+            {
+              "text": "Execute",
+              "startMs": 9983,
+              "endMs": 10621
+            },
+            {
+              "text": "Not",
+              "startMs": 11216,
+              "endMs": 11431
+            },
+            {
+              "text": "magic",
+              "startMs": 11440,
+              "endMs": 11759
+            },
+            {
+              "text": "just",
+              "startMs": 11897,
+              "endMs": 12078
+            },
+            {
+              "text": "timing",
+              "startMs": 12095,
+              "endMs": 12405
+            },
+            {
+              "text": "That",
+              "startMs": 13000,
+              "endMs": 13190
+            },
+            {
+              "text": "is",
+              "startMs": 13198,
+              "endMs": 13293
+            },
+            {
+              "text": "five",
+              "startMs": 13302,
+              "endMs": 13509
+            },
+            {
+              "text": "gigahertz",
+              "startMs": 13526,
+              "endMs": 14000
+            },
+            {
+              "text": "Follow",
+              "startMs": 14595,
+              "endMs": 14879
+            },
+            {
+              "text": "for",
+              "startMs": 14897,
+              "endMs": 15009
+            },
+            {
+              "text": "how",
+              "startMs": 15026,
+              "endMs": 15121
+            },
+            {
+              "text": "the",
+              "startMs": 15129,
+              "endMs": 15207
+            },
+            {
+              "text": "world",
+              "startMs": 15224,
+              "endMs": 15457
+            },
+            {
+              "text": "actually",
+              "startMs": 15466,
+              "endMs": 15793
+            },
+            {
+              "text": "works",
+              "startMs": 15810,
+              "endMs": 16155
+            }
+          ],
+          "rate_num": 45.0
+        }
+      ],
+      "bytes": 100512
+    },
+    "captions": {
+      "file": "captions.json",
+      "words": 45,
+      "last_word_ends_ms": 16155
+    }
   }
 }
