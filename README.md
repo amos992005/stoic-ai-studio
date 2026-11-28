@@ -32,8 +32,9 @@ Chrome rasterising CSS.
 h264 `yuv420p` + AAC.
 
 The cut is generated from the winning candidate, so these are the shots the
-candidate was scored on. Currently candidate **B (Hardware zoom)**: 8 shots,
-2.0 s each, 7 cuts.
+candidate was scored on. The first real run selected **B (Hardware zoom)** at
+0.925 against C's 0.910 and A's 0.760 — A lost on punch alone (9 words against
+the 8-word ceiling, opening with "your"). 8 shots, 2.0 s each, 7 cuts.
 
 | # | Shot | What happens |
 |---|------|--------------|
@@ -80,7 +81,13 @@ Two things about the scoring worth knowing:
 * the scoreboard says when a column is flat and why. White type on a near-black
   reel scores 20:1, so the contrast criterion gates the field rather than
   ranking it — which is the honest result, not a broken measurement;
-* the clipping check runs twice on purpose. Once as a font measurement before
+* the four criteria did not all rank: contrast, clipping and audio fit each
+  scored 1.00 for all three candidates once the scripts were sized correctly.
+  The scoreboard says so explicitly rather than leaving four flat columns that
+  look like a broken measurement.
+
+Two things worth knowing about the scoring: the clipping check runs twice on
+purpose. Once as a font measurement before
   any browser starts (a headline wider than its 960 px column at 92 pt cannot
   fit, and that is knowable from the string), once on the rendered pixels. The
   first attempt at this scored all three candidates as clean while one of them
@@ -197,8 +204,11 @@ Before the render (seconds, not minutes):
   is generated, every named shot kind exists, the shots tile the timeline, the
   average cut matches the candidate's rhythm, and the composition wraps them in
   the camera move
-- the *rendered* file has the cuts in it — frame-to-frame difference counts the
-  shot changes, so a correct-length reel with the wrong edit cannot pass
+- the *rendered* file cuts where the edit says — frame-to-frame difference is
+  checked at each frame the shot list names, so a correct-length reel with the
+  wrong edit cannot pass. (Counting spikes instead of locating them was the
+  first attempt and it mis-reported a correct render, because this edit's
+  camera push makes more frames cross any fixed threshold.)
 
 After the render: h264 / `yuv420p` / 1080x1920 / ~30 fps / ~540 frames /
 AAC / duration within 0.5 s of 18.0 / mean volume above −38 dB.
