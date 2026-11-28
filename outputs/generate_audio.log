@@ -1,0 +1,7 @@
+[audio] numpy 2.4.6 · scipy ok · 48000 Hz · episode ep01 (5 Billion Decisions Per Second)
+[audio] wrote remotion/public/bg_music.wav (18.00s, 1688 KB)
+[audio] wrote remotion/public/whoosh.wav (0.85s, 80 KB)
+[audio] wrote remotion/public/pop.wav (0.22s, 21 KB)
+[audio] requesting en-US-AndrewMultilingualNeural @ +10% (45 words) …
+[audio] voiceover synthesis failed: NoAudioReceived: No audio was received. Please verify that your parameters are correct.
+[audio] edge-tts streams from Microsoft's speech endpoint (speech.platform.bing.com:443). If this machine is offline or behind an egress allowlist, run `python scripts/generate_audio.py --sfx-only` to build the SFX while iterating, and let CI produce the voiceover.
