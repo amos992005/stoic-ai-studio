@@ -286,6 +286,10 @@ def write_plan_json(
         "durationInFrames": plan["durationInFrames"],
         "durationSeconds": plan["durationInFrames"] / plan["fps"],
         "voiceSeconds": round(voice_seconds, 3),
+        #: What was actually spoken. Without this the file carried the
+        #: registry's script while the audio stage spoke the winner's.
+        "voiceover": plan["voiceover"],
+        "candidate": plan.get("candidate"),
         "wordCount": len(captions),
         "captionSpanMs": (
             [captions[0]["startMs"], captions[-1]["endMs"]] if captions else None),
@@ -315,7 +319,22 @@ def load_plan_json(episode_id: str) -> Dict[str, Any]:
             f"{path.relative_to(ROOT)} is missing — run "
             f"`python scripts/generate_audio.py --episode {episode_id}` first")
     merged: Dict[str, Any] = dict(EPISODES[episode_id])
-    merged.update(json.loads(path.read_text(encoding="utf-8")))
+    written = json.loads(path.read_text(encoding="utf-8"))
+    merged.update(written)
+
+    # The plan JSON predates the arena, so a plan written by an older pipeline
+    # still carries the registry's voiceover text — the whole 45-word narration
+    # — while the audio stage spoke the winner's 38 words. A merge that prefers
+    # the file therefore described a script nobody said, and the captions check
+    # compared 38 spoken words against 45 written ones and failed correctly.
+    #
+    # The winner is the authority on what is spoken, so it is resolved last.
+    winner_path = ROOT / "remotion" / "public" / "episode_candidates.winner.json"
+    if winner_path.is_file():
+        winner = json.loads(winner_path.read_text(encoding="utf-8"))
+        if winner.get("episode") == episode_id and winner.get("script"):
+            merged["voiceover"] = winner["script"]
+            merged["candidate"] = winner.get("winner")
     return merged
 
 
