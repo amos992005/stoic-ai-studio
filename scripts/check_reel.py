@@ -499,13 +499,16 @@ def main(argv: List[str] | None = None) -> int:
                        f"scripts/generate_audio.py --episode {args.episode}")
             return check.report()
 
-        plan = dict(episodes.get(args.episode))
-        plan.update({"episode": args.episode})
-        plan_from_disk = json.loads(plan_path.read_text())
-        check.note("plan", plan_from_disk.get("title"))
+        # One merged plan: the source registry supplies the script, viewport and
+        # window; the written JSON supplies what the audio stage measured. Read
+        # separately, the two disagreed — the checks were comparing the file's
+        # duration against a target that had never been updated.
+        plan = episodes.load_plan_json(args.episode)
+        plan["episode"] = args.episode
+        check.note("plan", plan.get("title"))
         check.note("plan_scenes", {
             name: f"{e['from']}+{e['duration']}"
-            for name, e in plan_from_disk.get("scenes", {}).items()})
+            for name, e in plan.get("scenes", {}).items()})
 
         check_audio(check, plan)
         check_composition_source(check, plan)

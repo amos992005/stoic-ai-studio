@@ -284,9 +284,21 @@ def write_plan_json(
 
 
 def load_plan_json(episode_id: str) -> Dict[str, Any]:
+    """
+    Read the written plan, merged over the source plan.
+
+    The JSON only records what the audio stage *measured* — voice length, word
+    count, scene boundaries — so it is a patch on the source plan, not a
+    replacement for it. Several fields the checks read (``voice_window_s``,
+    ``durationInFrames``, ``fps``) only exist in the Python registry. Merging
+    here means every caller sees one complete plan and none of them has to
+    know which half a field came from.
+    """
     path = plan_path(episode_id)
     if not path.is_file():
         raise SystemExit(
             f"{path.relative_to(ROOT)} is missing — run "
             f"`python scripts/generate_audio.py --episode {episode_id}` first")
-    return json.loads(path.read_text(encoding="utf-8"))
+    merged: Dict[str, Any] = dict(EPISODES[episode_id])
+    merged.update(json.loads(path.read_text(encoding="utf-8")))
+    return merged
