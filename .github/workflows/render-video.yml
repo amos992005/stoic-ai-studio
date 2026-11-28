@@ -109,6 +109,47 @@ jobs:
                             "output": plan["output"]}, indent=2))
           PY
 
+      - name: Score the hook and pacing candidates
+        # The arena renders two stills per candidate with `npx remotion still`
+        # (a second each) and scores contrast, clipping, punch and audio fit.
+        # The winner is written to remotion/public/episode_candidates.winner.json
+        # and every later step reads only that.
+        #
+        # `--require-stills` is deliberate: without it, a broken browser would
+        # score every candidate as unscorable and the run would continue with
+        # no winner, which is a worse failure than stopping here.
+        run: |
+          mkdir -p outputs
+          set -o pipefail
+          python scripts/arena_select.py --episode "$EPISODE" \
+            --render --require-stills 2>&1 | tee outputs/arena_select.log
+
+      - name: Show the arena scoreboard
+        # Also downscale the stills: they are committed as evidence, and six
+        # full-size PNGs is 6 MB of picture nobody zooms into.
+        if: always()
+        run: |
+          cat outputs/arena_scoreboard.md 2>/dev/null || echo "no scoreboard"
+          python - <<'PY' || true
+          import pathlib
+          from PIL import Image
+          for path in pathlib.Path("remotion/public/arena").glob("*.png"):
+              image = Image.open(path)
+              if image.width > 540:
+                  image.resize((540, 960), Image.LANCZOS).save(path, optimize=True)
+          PY
+
+      - name: Inspect the candidate stills
+        # The stills themselves are the evidence for the scores; keep them
+        # small enough to commit so the numbers can be argued with.
+        if: always()
+        continue-on-error: true
+        run: |
+          ls -l remotion/public/arena/ 2>/dev/null || true
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f outputs/arena_scoreboard.md ]; then
+            cat outputs/arena_scoreboard.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Generate voiceover, captions, music and SFX
         # edge-tts streams from Microsoft's speech endpoint; a blocked or
         # failed synthesis must fail the job rather than ship a silent episode
@@ -301,7 +342,8 @@ jobs:
           for report in outputs/check_audio.md outputs/check_reel.md \
                         outputs/probe.md outputs/probe_audio.md \
                         outputs/generate_audio.log outputs/tts_doctor.md \
-                        outputs/tts_doctor.log; do
+                        outputs/tts_doctor.log outputs/arena_select.log \
+                        outputs/arena_scoreboard.md outputs/arena_scoreboard.json; do
             if [ -f "$report" ]; then
               git add -f "$report"
             fi
@@ -329,6 +371,12 @@ jobs:
             outputs/generate_audio.log
             outputs/tts_doctor.md
             outputs/tts_doctor.log
+            outputs/arena_scoreboard.md
+            outputs/arena_scoreboard.json
+            outputs/arena_select.log
+            remotion/public/arena/
+            remotion/public/episode_candidates.winner.json
+            remotion/src/episodes/ep01.shots.ts
             remotion/public/voiceover.mp3
             remotion/public/captions.json
             remotion/public/audio_manifest.json
@@ -351,11 +399,19 @@ jobs:
           # what was spoken and when.
           git add -f remotion/public/captions.json \
             remotion/public/ep01_plan.json \
-            remotion/src/episodes/ep01.timing.ts
+            remotion/public/episode_candidates.winner.json \
+            remotion/src/episodes/ep01.timing.ts \
+            remotion/src/episodes/ep01.shots.ts \
+            outputs/arena_scoreboard.md outputs/arena_scoreboard.json
+          # The stills are the evidence for the arena's scores: 6 PNGs at
+          # thumbnail scale, ~1 MB total. Committing them means the scoreboard
+          # can be checked against the pictures it was computed from.
+          git add -f remotion/public/arena/ 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "episode unchanged — nothing to commit"
             exit 0
           fi
-          git commit -m "chore($EPISODE): render ep01_cpu_clock.mp4 (1080x1920, 540f, h264/aac) [skip ci]"
+          WINNER=$(python -c "import json;print(json.load(open('remotion/public/episode_candidates.winner.json'))['winner'])" 2>/dev/null || echo "?")
+          git commit -m "chore($EPISODE): render ep01_cpu_clock.mp4, arena winner $WINNER (1080x1920, 540f, h264/aac) [skip ci]"
           git pull --rebase --autostash
           git push

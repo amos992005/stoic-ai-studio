@@ -51,6 +51,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from scipy import signal
 
+import candidates
 import episodes
 
 # --------------------------------------------------------------------------- #
@@ -77,9 +78,11 @@ VOICE_PITCH = "+0Hz"
 #: ever competing with the narration.
 MUSIC_PEAK = 0.52
 
-#: Musical constants for the bed: A minor, 84 BPM feels urgent but not busy.
+#: Musical constants for the bed: A minor. The tempo comes from the plan
+#: (128 BPM for this episode) — a pulse has to be set by the edit it sits under,
+#: not by taste, or the cuts stop landing on the beat.
 MUSIC_ROOT_HZ = 55.0          # A1
-MUSIC_BPM = 84.0
+MUSIC_BPM = 128.0
 
 # The web build only ever triggers this via ``--allow-missing-voice``; CI runs
 # the default path, where a network failure is fatal.
@@ -262,7 +265,7 @@ def build_riser() -> np.ndarray:
     return fade(tone * swell * 0.8 + air, 0.05, 0.25)
 
 
-def build_bg_music(duration: float) -> np.ndarray:
+def build_bg_music(duration: float, bpm: float = MUSIC_BPM) -> np.ndarray:
     """
     The dark-tech ambient bed: a warm sub-bass pad with a soft rhythmic pulse.
 
@@ -300,7 +303,7 @@ def build_bg_music(duration: float) -> np.ndarray:
     pad *= 0.72 + 0.28 * np.sin(2 * np.pi * 0.037 * t - np.pi / 2)
 
     # ---- pulse: 84 BPM kick + offbeat tick ----
-    beat = 60.0 / MUSIC_BPM
+    beat = 60.0 / bpm
     pulse = np.zeros(n)
     click = np.zeros(n)
     # A short decaying sine with a falling pitch is the whole trick of a kick.
@@ -528,7 +531,11 @@ def _rate_percent(rate: str) -> float:
         return 0.0
 
 
-def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]:
+def build_voiceover(
+    plan: Dict[str, Any],
+    force: bool = False,
+    text: Optional[str] = None,
+) -> Dict[str, Any]:
     """
     Synthesise the episode voiceover, fitting it to the target length.
 
@@ -543,13 +550,25 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
     slowed down and re-synthesised. Every attempt's words go through the same
     path, so the captions always describe the file that was finally kept.
 
+    ``text`` is the winning candidate's script. It is passed in rather than read
+    from the plan so that the arena, not this module, decides what is said.
+
     Returns a record for the manifest and the plan JSON, including the word
     timings so the caller can write ``captions.json`` from the kept take.
     """
-    text: str = plan["voiceover"]
+    text = (text or plan["voiceover"]).strip()
     low, high = plan["voice_window_s"]
     target = float(plan["target_voice_s"])
     candidates: List[str] = list(plan["rate_candidates"])
+    # The arena's rate is where the fit starts, because that is the delivery
+    # speed the candidate was scored against. The fit still has to verify it:
+    # measured pace drifts between runs, and the window is what matters.
+    arena_rate = plan.get("arena_rate")
+    if arena_rate and arena_rate not in candidates:
+        candidates.insert(0, arena_rate)
+    elif arena_rate and candidates[0] != arena_rate:
+        candidates.remove(arena_rate)
+        candidates.insert(0, arena_rate)
     preferred = plan["voice"]
     voices: List[str] = [preferred]
     for fallback in plan.get("voice_fallbacks", ()):
@@ -716,6 +735,8 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
             f"{low:.1f}-{high:.1f}s window; the outro will hold longer")
 
     return {"voice": best["voice"], "seconds": round(seconds, 3),
+            "effective_words_per_second": round(
+                len(text.split()) / seconds, 4) if seconds else None,
             "reused": False, "text": text, "rate": best["rate"],
             "words": best["words_list"], "attempts": attempts,
             "bytes": best["bytes"]}
@@ -739,7 +760,13 @@ def main(argv: List[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     ensure_public()
-    plan = episodes.get(args.episode)
+    plan = dict(episodes.get(args.episode))
+    # The arena decides what is said and how the reel is cut. Its winner is read
+    # once, here, and everything downstream works from these three values.
+    winner = candidates.load_winner(args.episode)
+    plan["voiceover"] = winner["script"]
+    log(f"candidate {winner['winner']} · {winner['name']} · "
+        f"{winner['word_count']} words · {winner['cut_seconds']}s cuts")
     log(f"numpy {np.__version__} · scipy ok · {SAMPLE_RATE} Hz · "
         f"episode {plan['id']} ({plan['title']})")
 
@@ -747,11 +774,13 @@ def main(argv: List[str] | None = None) -> int:
 
     # ---- music bed: exactly as long as the episode, faded at both ends ----
     episode_seconds = plan["durationInFrames"] / plan["fps"]
-    music = build_bg_music(episode_seconds)
+    bpm = float(plan.get("music_bpm", MUSIC_BPM))
+    music = build_bg_music(episode_seconds, bpm)
     artefacts["bg_music"] = {
         "file": write_wav(MUSIC_FILE, music, peak=MUSIC_PEAK).name,
         "seconds": round(music.size / SAMPLE_RATE, 3),
         "role": "ambient bed under the voiceover at 0.12",
+        "bpm": bpm,
     }
     # Measure the file that was written, not the buffer before normalisation:
     # write_wav scales the mix to MUSIC_PEAK but quantises to 16-bit, so the
@@ -781,10 +810,12 @@ def main(argv: List[str] | None = None) -> int:
         # still exist and the composition still builds offline.
         scenes = episodes.resolve_scene_frames(plan, voice_seconds)
         episodes.write_timing_module(plan, voice_seconds, scenes, 0)
+        shots = episodes.resolve_shots(plan, winner["cut_seconds"], winner["shots"])
+        episodes.write_shots_module(plan, shots, winner)
         episodes.write_plan_json(plan, voice_seconds, scenes, [], artefacts)
     else:
         try:
-            voice = build_voiceover(plan, force=args.force)
+            voice = build_voiceover(plan, force=args.force, text=plan["voiceover"])
             captions = list(voice.pop("words") or [])
             voice_seconds = float(voice["seconds"])
             write_captions(captions)
@@ -805,6 +836,8 @@ def main(argv: List[str] | None = None) -> int:
             scenes = episodes.resolve_scene_frames(plan, voice_seconds)
 
         episodes.write_timing_module(plan, voice_seconds, scenes, len(captions))
+        shots = episodes.resolve_shots(plan, winner["cut_seconds"], winner["shots"])
+        episodes.write_shots_module(plan, shots, winner)
         episodes.write_plan_json(plan, voice_seconds, scenes, captions, artefacts)
 
     payload = {"status": status, "episode": plan["id"], "title": plan["title"],
@@ -813,6 +846,8 @@ def main(argv: List[str] | None = None) -> int:
                "scenes": scenes, "artefacts": artefacts}
     MANIFEST.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     log(f"wrote {MANIFEST.relative_to(ROOT)} (status={status})")
+    log("shots: " + ", ".join(
+        f"{shot['kind']} {shot['from']}+{shot['duration']}" for shot in shots))
     log("scenes: " + ", ".join(
         f"{name} {entry['from']}-{entry['from'] + entry['duration']}"
         for name, entry in scenes.items()))

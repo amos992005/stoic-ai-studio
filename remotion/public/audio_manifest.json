@@ -3,7 +3,7 @@
   "episode": "ep01",
   "title": "5 Billion Decisions Per Second",
   "voice": "en-US-AndrewMultilingualNeural",
-  "text": "How does a chip make five billion decisions every second? A clock ticks five billion times. Each tick: fetch the instruction, decode what it means, execute it. Fetch. Decode. Execute. Not magic, just timing. That is five gigahertz. Follow for how the world actually works.",
+  "text": "Inside a five gigahertz silicon brain. Five billion clock ticks every second, each one doing work. Each tick: fetch the instruction, decode what it means, execute it. Fetch. Decode. Execute. Not magic, just timing. Follow for how the world actually works.",
   "voice_seconds": 16.8,
   "scenes": {
     "hook": {
@@ -29,6 +29,7 @@
       "file": "bg_music.wav",
       "seconds": 18.0,
       "role": "ambient bed under the voiceover at 0.12",
+      "bpm": 128.0,
       "peak": 0.52,
       "clipped_samples": 0
     },

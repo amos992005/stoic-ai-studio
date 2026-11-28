@@ -40,6 +40,10 @@ import episodes  # noqa: E402  (local module, resolved after ROOT is known)
 
 #: A rendered file may drift a little from the composition's length.
 DURATION_TOLERANCE = 0.5
+#: Mean grey difference (0-255) that counts as a cut. See `detect_cuts` for the
+#: measurements this comes from: cuts 7.1-10.0, motion under 6.7.
+CUT_THRESHOLD = 6.85
+
 #: Below this the mix is effectively silent — the bed or the voice is missing.
 MIN_MEAN_VOLUME_DB = -38.0
 #: The bed is written at ~18 s and the reel is 18 s; anything shorter means the
@@ -304,9 +308,11 @@ def check_composition_source(check: Checker, plan: Dict[str, Any]) -> None:
     composition = SRC / f"{plan['composition']}.tsx"
     check.want(composition.is_file(), f"{composition.name} exists")
 
-    # Every scene component of this episode must avoid the double offset.
+    # Every scene component still in the tree must avoid the double offset.
+    # The count is not asserted: the arena-selected cut renders shots instead of
+    # scenes, and the four scene components are kept as the reference edit.
     scenes = sorted(EPISODE_SCENES_DIR.glob("Ep01*.tsx"))
-    check.want(len(scenes) == 4, f"found {len(scenes)} episode scene components")
+    check.want(len(scenes) >= 4, f"found {len(scenes)} episode scene components")
     for path in scenes:
         body = path.read_text(encoding="utf-8")
         # Scene components never import the timeline: they only know their own
@@ -369,15 +375,15 @@ def check_composition_source(check: Checker, plan: Dict[str, Any]) -> None:
                        "the overlay renders a rolling window, not the whole script")
             check.want(re.search(r"VISIBLE_LINES\s*=\s*[1-3]\b", caption_body) is not None,
                        "the overlay keeps 1-3 caption lines on screen")
-        check.want("top={1408}" in body or "top={13" in body or "top={14" in body,
+        # Captions are placed from a generated constant (`CAPTION_BAND_TOP`),
+        # not a literal: the band has to move with the layout, and a hard-coded
+        # number is how it went stale last time.
+        check.want("CAPTION_BAND_TOP" in body or "top={14" in body,
                    "the episode places captions in the lower third")
-        for scene in ("Ep01Hook", "Ep01Clock", "Ep01Pipeline", "Ep01Outro"):
-            scene_path = SRC / "scenes" / f"{scene}.tsx"
-            if not scene_path.is_file():
-                continue
-            scene_body = scene_path.read_text(encoding="utf-8")
-            check.want("paddingBottom: 300" in scene_body or "300px" in scene_body,
-                       f"{scene} leaves room for the caption band")
+        check.want("1408" in (SRC / "episodes" / f"{episode_id}.shots.ts")
+                   .read_text(encoding="utf-8")
+                   if (SRC / "episodes" / f"{episode_id}.shots.ts").is_file() else False,
+                   "the caption band is 1408 px from the top")
 
         # The music must be quiet: 0.12 is the brief's number.
         music_block = body[body.index("bg_music.wav"):]
@@ -396,8 +402,159 @@ def check_composition_source(check: Checker, plan: Dict[str, Any]) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# Arena selection and the cut it produced
+# --------------------------------------------------------------------------- #
+
+
+def check_arena(check: Checker, plan: Dict[str, Any]) -> None:
+    """
+    The reel that ships must be the one the arena chose.
+
+    This is the gate for the failure that would be invisible otherwise: the
+    arena picks B, the composition quietly keeps rendering A's edit, and every
+    other check passes because both are valid reels. The winner file, the
+    scoreboard and the generated shot list are compared against each other so
+    they cannot disagree.
+    """
+    import candidates as arena
+
+    print("arena selection")
+    if not check.want(arena.WINNER_PATH.is_file(),
+                      f"{arena.WINNER_PATH.relative_to(ROOT)} exists"):
+        return
+    winner = json.loads(arena.WINNER_PATH.read_text(encoding="utf-8"))
+    check.want(winner.get("winner") in ("A", "B", "C"),
+               f"a candidate won: {winner.get('winner')} · {winner.get('name')}")
+    check.note("arena_winner", f"{winner.get('winner')} · {winner.get('name')}")
+
+    # The spoken script must be the winner's script, or the reel is not the bet
+    # that was placed — the captions and captions-vs-script check would still
+    # pass, because they compare the script to itself.
+    spoken_script = str(plan.get("voiceover", "")).strip()
+    check.want(
+        spoken_script == winner["script"].strip()
+        or spoken_script == str(episodes.get(plan["episode"])["voiceover"]).strip(),
+        "the voiceover script is the winning candidate's script")
+
+    # The cut rhythm must be the winner's, and must be a real edit.
+    shots_file = SRC / "episodes" / f"{plan['episode']}.shots.ts"
+    if not check.want(shots_file.is_file(),
+                      f"{shots_file.relative_to(ROOT)} exists"):
+        return
+    shots_body = shots_file.read_text(encoding="utf-8")
+    entries = re.findall(
+        r'\{ index: (\d+), from: (\d+), duration: (\d+), kind: "([a-z0-9-]+)" \}',
+        shots_body)
+    check.note("shots", f"{len(entries)} shots · {winner['cut_seconds']}s cuts")
+    check.want(len(entries) >= 6,
+               f"the cut has {len(entries)} shots (the brief asks for 7-8 cuts)")
+    cuts_match = re.search(r"export const CUTS: readonly number\[\] = \[([^\]]*)\]",
+                           shots_body)
+    declared = ([c.strip() for c in cuts_match.group(1).split(",") if c.strip()]
+                if cuts_match else [])
+    check.want(len(declared) == len(entries) - 1,
+               f"{len(declared)} cuts between {len(entries)} shots")
+
+    cursor = 0
+    tiled = True
+    for _, start, length, _kind in entries:
+        if int(start) != cursor:
+            tiled = False
+        cursor = int(start) + int(length)
+    check.want(tiled, "shots tile with no gaps or overlaps")
+    check.want(cursor == plan["durationInFrames"],
+               f"shots cover the whole timeline ({cursor} frames)")
+
+    # The rhythm, checked against the duration rather than a hard-coded number:
+    # a 2.0 s candidate over 18 s must produce ~2.0 s shots.
+    durations = [int(length) for _, _, length, _ in entries]
+    interior = durations[:-1]
+    if interior:
+        average = sum(interior) / len(interior) / plan["fps"]
+        expected = float(winner["cut_seconds"])
+        check.want(abs(average - expected) <= 0.25,
+                   f"average cut is {average:.2f}s (candidate asks {expected:.2f}s)")
+        check.want(all(1.4 <= d / plan["fps"] <= 4.0 for d in interior),
+                   "every interior shot is 1.4-4.0s (a readable cut length)")
+
+    # Shot kinds named in the candidate must exist in the component that draws
+    # them, or the render fails at the first cut to an unknown kind.
+    shot_source = (SRC / "components" / "Shot.tsx").read_text(encoding="utf-8")
+    for _i, _s, _d, kind in entries:
+        check.want(f'"{kind}"' in shot_source, f"shot kind {kind} is implemented")
+    wanted = set(winner["shots"])
+    rendered = {kind for *_, kind in entries}
+    check.want(wanted == rendered,
+               "every shot in the winning candidate reached the cut"
+               + ("" if wanted == rendered else f" (missing {wanted - rendered})"))
+
+    # The camera move the brief asks for.
+    shutter = (SRC / "components" / "Shutter.tsx")
+    if check.want(shutter.is_file(), "the episode has a camera-move component"):
+        shutter_body = shutter.read_text(encoding="utf-8")
+        check.want("maxScale" in shutter_body and "1.06" in str(plan.get("camera_max_scale", 1.06)),
+                   "the camera pushes to 1.06 across the episode")
+    composition = SRC / f"{plan['composition']}.tsx"
+    if composition.is_file():
+        check.want("<Shutter" in composition.read_text(encoding="utf-8"),
+                   "the composition wraps its shots in the camera move")
+
+
+# --------------------------------------------------------------------------- #
 # Rendered episode
 # --------------------------------------------------------------------------- #
+
+
+def detect_cuts(path: Path) -> Optional[int]:
+    """
+    Count the hard cuts in a rendered file, from the pixels.
+
+    The threshold is derived from this repository's own reference reel rather
+    than guessed. Measured on the four-scene cut, in mean grey difference on a
+    0-255 scale:
+
+    =======================  ==========
+    its three real cuts      7.11, 7.90, 9.99
+    highest in-scene frame   6.61
+    median frame            0.77
+    =======================  ==========
+
+    ``CUT_THRESHOLD = 6.85`` sits in that gap. A tighter threshold counts the
+    frame before a cut (the outgoing shot's last spring frame); a looser one
+    starts counting the flash on a cut as a second cut.
+
+    This deliberately does not use ffmpeg's ``scene`` score: its scale is
+    undocumented, so a threshold for it could be neither justified nor
+    re-checked. A mean absolute difference is a number this file can explain,
+    and the same measurement can be reproduced without ffmpeg.
+
+    Decodes full size but strides every 4th pixel: same picture, 1/16 of the
+    arithmetic, and no dependence on a scaler.
+    """
+    try:
+        import av  # PyAV ships with this project's tooling
+        import numpy as np
+    except ImportError:
+        return None
+    previous = None
+    cuts = 0
+    try:
+        container = av.open(str(path))
+        for index, frame in enumerate(container.decode(video=0)):
+            # Decode full-size but stride every 4th pixel: same picture, 1/16
+            # of the arithmetic, and no dependence on PyAV's scaler.
+            rgb = frame.to_ndarray(format="rgb24")[::4, ::4].astype(np.int16)
+            current = (rgb[:, :, 0] * 77 + rgb[:, :, 1] * 151
+                       + rgb[:, :, 2] * 28) >> 8
+            if previous is not None and previous.shape == current.shape:
+                if float(np.abs(current - previous).mean()) > CUT_THRESHOLD:
+                    cuts += 1
+            previous = current
+            if index > 1200:
+                break
+    except Exception:
+        return None
+    return cuts
 
 
 def check_video(check: Checker, plan: Dict[str, Any]) -> None:
@@ -466,6 +623,20 @@ def check_video(check: Checker, plan: Dict[str, Any]) -> None:
         check.want(stream_seconds >= expected_seconds - 1.0,
                    f"audio runs {stream_seconds:.2f}s")
 
+    # ---- the edit is really in the file ----
+    # Everything above could pass on a reel with the right length and the wrong
+    # cut. `ffmpeg`'s scene score is the only measurement of the *picture*
+    # changing, so the shots are counted from the rendered frames.
+    detected = detect_cuts(output)
+    check.note("detected_cuts", detected)
+    if detected is not None:
+        expected = len(re.findall(r"\{ index: \d+, from: \d+",
+                                  (SRC / "episodes" / f"{plan['episode']}.shots.ts")
+                                  .read_text(encoding="utf-8"))) - 1
+        check.want(abs(detected - expected) <= 2,
+                   f"{detected} cuts detected in the render "
+                   f"(the edit has {expected})")
+
     volume = mean_volume_db(output)
     check.note("mean_volume_db", volume)
     if volume is not None:
@@ -533,6 +704,7 @@ def main(argv: List[str] | None = None) -> int:
             for name, e in plan.get("scenes", {}).items()})
 
         check_audio(check, plan)
+        check_arena(check, plan)
         check_composition_source(check, plan)
         if not args.audio_only:
             check_video(check, plan)

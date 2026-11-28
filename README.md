@@ -5,12 +5,19 @@ and every sample is generated from code and rendered on a CPU in GitHub
 Actions.
 
 ```
-scripts/episodes.py          the plan: script, beats, length, output
-        │
-        ├──► edge-tts ──► public/voiceover.mp3 ─┐
-        │    └─ WordBoundary ──► public/captions.json
-        ├──► numpy/scipy ──► public/bg_music.wav, whoosh.wav, pop.wav
-        └──► src/episodes/ep01.timing.ts (scene frame boundaries)
+scripts/episodes.py ──┐        scripts/candidates.py  (A/B/C hooks + cut rhythms)
+                      │                 │
+                      │        scripts/arena_select.py
+                      │           │  npx remotion still × 6
+                      │           │  score: contrast · clipping · punch · audio fit
+                      │           ▼
+                      │      episode_candidates.winner.json  ← the bet that ships
+                      ▼                 │
+        ┌─────────────────────────────┴──────────────┐
+        │                                            │
+   edge-tts ──► voiceover.mp3 + captions.json   numpy/scipy ──► bg_music, whoosh, pop
+        │                                                      (128 BPM)
+        └──► src/episodes/ep01.shots.ts  (the cut: 8 shots, 2.0s each)
                                         │
                               Remotion (React/TS) ──► outputs/ep01_cpu_clock.mp4
                                         1080x1920 · 30fps · 540 frames
@@ -24,16 +31,60 @@ Chrome rasterising CSS.
 `outputs/ep01_cpu_clock.mp4` · 1080x1920 · 30 fps · 540 frames (18.000 s) ·
 h264 `yuv420p` + AAC.
 
-| Scene | What happens |
-|-------|--------------|
-| 1 · Hook | The number counts to **5** while "BILLION" lands under it; circuit traces route themselves in behind, with packets running along them |
-| 2 · Clock | A genuinely periodic square wave scrolls past a "now" marker while a **5.0 GHz** meter climbs; the trace and the meter run off one clock, so they cannot disagree |
-| 3 · Pipeline | Fetch → Decode → Execute stacked vertically, data packets travelling the spine and lighting each stage as they arrive |
-| 4 · Outro | "FOLLOW FOR HOW THE WORLD ACTUALLY WORKS", pulsing and slowing as the reel settles |
+The cut is generated from the winning candidate, so these are the shots the
+candidate was scored on. Currently candidate **B (Hardware zoom)**: 8 shots,
+2.0 s each, 7 cuts.
+
+| # | Shot | What happens |
+|---|------|--------------|
+| 1 | `circuit-zoom` | The number counts to **5** while "BILLION" lands under it, PCB traces routing in behind |
+| 2 | `die-closeup` | A silicon die grid with the **5 GHz** legend at its centre |
+| 3 | `clock-wave` | A genuinely periodic square wave scrolling past the now marker |
+| 4 | `ghz-meter` | The **5.0 GHz** meter climbs as its bar fills |
+| 5 | `pipeline-spine` | Fetch → Decode → Execute, each stage lighting in turn |
+| 6–7 | `stage-fetch`, `stage-decode` | One stage per shot, big type, the wave underneath |
+| 8 | `outro-cta` | "FOLLOW FOR HOW THE WORLD ACTUALLY WORKS", holding twice as long as the rest |
+
+Over all of it: a continuous 1.00 → 1.06 camera push with a 4-frame jolt on
+every cut, bold word-by-word captions in the band at 1408 px, a whoosh-and-pop
+on each cut, and a 128 BPM bed at 0.12 under the voice at 1.0.
 
 Under it all: a word-by-word kinetic caption overlay synced to edge-tts's own
 word timings, voiceover at full level, an 84 BPM ambient bed at 0.12, and
 whoosh/pop accents on the cuts and stage entries.
+
+## Arena selection: the episode is chosen, not written
+
+An episode is not one video, it is a bet: an opening line, a cut rhythm, and the
+pictures under them. Those are the three levers that decide whether a short
+holds a viewer, and all three are cheap to vary — a string, a number, a list.
+
+`scripts/candidates.py` holds three bets per episode. `scripts/arena_select.py`
+renders two stills of each with `npx remotion still` (a second apiece, not a
+video render) and scores four things on the pixels:
+
+| criterion | how it is measured | weight |
+|---|---|---|
+| contrast | WCAG relative luminance of the painted type against the surface it sits on, worst box | 0.30 |
+| clipping | each box against the frame edge, *and* its own paint against its border; plus a font-metric width check before anything renders | 0.28 |
+| punch | hook ≤ 8 words, no throat-clearing opener, a number in the first three words | 0.24 |
+| audio fit | script length against the measured delivery rate and the 15.9–17.6 s window | 0.18 |
+
+The winner is written to `remotion/public/episode_candidates.winner.json` and
+**every later stage reads only that**: the voiceover speaks its script, the
+generated shot list uses its cut rhythm, and `check_reel.py` fails the run if
+the reel that shipped is not the one that won.
+
+Two things about the scoring worth knowing:
+
+* the scoreboard says when a column is flat and why. White type on a near-black
+  reel scores 20:1, so the contrast criterion gates the field rather than
+  ranking it — which is the honest result, not a broken measurement;
+* the clipping check runs twice on purpose. Once as a font measurement before
+  any browser starts (a headline wider than its 960 px column at 92 pt cannot
+  fit, and that is knowable from the string), once on the rendered pixels. The
+  first attempt at this scored all three candidates as clean while one of them
+  rendered at 1018 px in a 960 px column.
 
 ## How the pieces fit
 
@@ -83,15 +134,24 @@ remotion/
     index.ts                 registerRoot — the file CI names on the CLI
     Root.tsx                 compositions: DemoReel (v1), Ep01CpuClock (v2)
     Ep01CpuClock.tsx         scenes + captions + the audio mix
-    scenes/Ep01*.tsx         hook · clock · pipeline · outro
+    scenes/Ep01*.tsx         the four-scene reference edit
     components/
+      Shot.tsx               every shot kind the candidates can name
+      Shutter.tsx            camera push 1.00 -> 1.06, jolt on each cut
       KineticCaptions.tsx    word-by-word overlay, reads captions.json
+    candidates/
+      poses.ts               one definition of every scored box's geometry
+      PoseBoard.tsx          draws those boxes, plain, for measurement
+      CandidateStill.tsx     the composition `arena_select.py` renders
       CircuitTraces.tsx      glowing PCB traces with travelling pulses
       Backdrop · Grid · GlassCard · GlowOrb
     episodes/ep01.timing.ts  GENERATED scene boundaries
+    episodes/ep01.shots.ts   GENERATED the cut: shot kinds, starts, durations
   public/                    fonts, SFX, bg_music, captions, plan
 scripts/
   episodes.py                the episode plan + timing maths + TS generation
+  candidates.py              the A/B/C hooks, cut rhythms and shot lists
+  arena_select.py            render stills, score them, record the winner
   generate_audio.py          voiceover, captions, music, SFX
   tts_doctor.py              probe the speech endpoint when synthesis fails
   check_reel.py              ffprobe + caption + source gates
@@ -105,7 +165,8 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 bash scripts/render_setup.sh
-python scripts/generate_audio.py --episode ep01     # needs network
+python scripts/arena_select.py --episode ep01 --render   # picks the cut
+python scripts/generate_audio.py --episode ep01          # needs network
 python scripts/check_reel.py --episode ep01 --audio-only
 
 cd remotion
@@ -132,6 +193,12 @@ Before the render (seconds, not minutes):
 - no scene component references the global timeline (the v1 bug: a scene that
   subtracts its start frame twice renders empty and still "succeeds")
 - the composition mixes `bg_music` at 0.12 and cues every SFX
+- the reel that shipped is the arena winner: its script is spoken, its shot list
+  is generated, every named shot kind exists, the shots tile the timeline, the
+  average cut matches the candidate's rhythm, and the composition wraps them in
+  the camera move
+- the *rendered* file has the cuts in it — frame-to-frame difference counts the
+  shot changes, so a correct-length reel with the wrong edit cannot pass
 
 After the render: h264 / `yuv420p` / 1080x1920 / ~30 fps / ~540 frames /
 AAC / duration within 0.5 s of 18.0 / mean volume above −38 dB.

@@ -1,0 +1,711 @@
+{
+  "episode": "ep01",
+  "winner": "B",
+  "id": "B",
+  "name": "Hardware zoom",
+  "hook": "Inside a 5 GHz silicon brain.",
+  "hook_style": "visual-first-hardware",
+  "headline": [
+    "INSIDE A",
+    "5 GHz",
+    "SILICON BRAIN"
+  ],
+  "cut_seconds": 2.0,
+  "script": "Inside a five gigahertz silicon brain. Five billion clock ticks every second, each one doing work. Each tick: fetch the instruction, decode what it means, execute it. Fetch. Decode. Execute. Not magic, just timing. Follow for how the world actually works.",
+  "word_count": 41,
+  "shots": [
+    "circuit-zoom",
+    "die-closeup",
+    "clock-wave",
+    "ghz-meter",
+    "pipeline-spine",
+    "stage-fetch",
+    "stage-decode",
+    "outro-cta"
+  ],
+  "chosen_at": "2026-11-28T23:04:33Z",
+  "scores": {
+    "episode": "ep01",
+    "criteria": {
+      "contrast": "WCAG contrast, worst box >= 3.0:1 (scores 1.0 at 7.0:1)",
+      "clipping": "no box outside the frame and no ink touching its own edge",
+      "punch": "hook <= 8 words, no weak opener, a number up front",
+      "audio_fit": "script fits 15.9-17.6s at 12.0% rate"
+    },
+    "weights": {
+      "contrast": 0.3,
+      "clipping": 0.28,
+      "punch": 0.24,
+      "audio_fit": 0.18
+    },
+    "noted": [
+      "contrast: every candidate scored 1.00. This criterion gates the field rather than ranking it \u2014 nothing was near the floor.",
+      "clipping: every candidate scored 1.00. This criterion gates the field rather than ranking it \u2014 nothing was near the floor.",
+      "audio fit: every candidate scored 1.00. This criterion gates the field rather than ranking it \u2014 nothing was near the floor."
+    ],
+    "delivery": {
+      "words_per_second": 2.523,
+      "window_s": [
+        15.9,
+        17.6
+      ],
+      "rate_percent": 12.0
+    },
+    "candidates": [
+      {
+        "id": "B",
+        "name": "Hardware zoom",
+        "hook": "Inside a 5 GHz silicon brain.",
+        "hook_spoken": "Inside a five gigahertz silicon brain.",
+        "hook_words": 6,
+        "cut_seconds": 2.0,
+        "shots": 8,
+        "script_words": 41,
+        "score": {
+          "contrast": 1.0,
+          "clipping": 1.0,
+          "punch": 0.688,
+          "audio_fit": 1.0,
+          "total": 0.925
+        },
+        "raw": {
+          "script_opens_with_hook": true,
+          "worst_contrast": 20.25,
+          "mean_contrast": 20.25,
+          "clipped_boxes": [],
+          "layout_overflows": [],
+          "estimated_voice_s": 16.25,
+          "audio_fit_note": "inside the window",
+          "hook_opens_with": "inside"
+        },
+        "stills": [
+          {
+            "still": "B_f000.png",
+            "size": [
+              1080,
+              1920
+            ],
+            "boxes": [
+              {
+                "id": "kicker",
+                "kind": "kicker",
+                "text": "TECH & ENGINEERING",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.001,
+                  "right": 0.33,
+                  "top": 0.25,
+                  "bottom": 0.7,
+                  "coverage": 0.061,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-0",
+                "kind": "headline",
+                "text": "INSIDE A",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.009,
+                  "right": 0.47,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.152,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-1",
+                "kind": "headline",
+                "text": "5 GHz",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.008,
+                  "right": 0.309,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.09,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-2",
+                "kind": "headline",
+                "text": "SILICON BRAIN",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.007,
+                  "right": 0.793,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.258,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "caption-0",
+                "kind": "caption",
+                "text": "billion decisions every second",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.005,
+                  "right": 0.931,
+                  "top": 0.167,
+                  "bottom": 0.808,
+                  "coverage": 0.168,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              }
+            ]
+          },
+          {
+            "still": "B_f045.png",
+            "size": [
+              1080,
+              1920
+            ],
+            "boxes": [
+              {
+                "id": "kicker",
+                "kind": "kicker",
+                "text": "TECH & ENGINEERING",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.001,
+                  "right": 0.33,
+                  "top": 0.25,
+                  "bottom": 0.7,
+                  "coverage": 0.061,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-0",
+                "kind": "headline",
+                "text": "INSIDE A",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.009,
+                  "right": 0.47,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.152,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-1",
+                "kind": "headline",
+                "text": "5 GHz",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.008,
+                  "right": 0.309,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.09,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-2",
+                "kind": "headline",
+                "text": "SILICON BRAIN",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.007,
+                  "right": 0.793,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.258,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "caption-0",
+                "kind": "caption",
+                "text": "billion decisions every second",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.005,
+                  "right": 0.952,
+                  "top": 0.167,
+                  "bottom": 0.91,
+                  "coverage": 0.272,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "C",
+        "name": "Then vs now",
+        "hook": "1995 vs 2026: how 5 GHz actually works.",
+        "hook_spoken": "1995: one hundred megahertz. 2026: five gigahertz.",
+        "hook_words": 7,
+        "cut_seconds": 1.5,
+        "shots": 8,
+        "script_words": 42,
+        "score": {
+          "contrast": 1.0,
+          "clipping": 1.0,
+          "punch": 0.625,
+          "audio_fit": 1.0,
+          "total": 0.91
+        },
+        "raw": {
+          "script_opens_with_hook": true,
+          "worst_contrast": 20.25,
+          "mean_contrast": 20.25,
+          "clipped_boxes": [],
+          "layout_overflows": [],
+          "estimated_voice_s": 16.64,
+          "audio_fit_note": "inside the window",
+          "hook_opens_with": "1995"
+        },
+        "stills": [
+          {
+            "still": "C_f000.png",
+            "size": [
+              1080,
+              1920
+            ],
+            "boxes": [
+              {
+                "id": "kicker",
+                "kind": "kicker",
+                "text": "TECH & ENGINEERING",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.001,
+                  "right": 0.33,
+                  "top": 0.25,
+                  "bottom": 0.7,
+                  "coverage": 0.061,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-0",
+                "kind": "headline",
+                "text": "1995 vs 2026",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.011,
+                  "right": 0.714,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.203,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-1",
+                "kind": "headline",
+                "text": "THREE STEPS",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.001,
+                  "right": 0.715,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.231,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-2",
+                "kind": "headline",
+                "text": "50x FASTER",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.008,
+                  "right": 0.637,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.197,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "caption-0",
+                "kind": "caption",
+                "text": "billion decisions every second",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.005,
+                  "right": 0.931,
+                  "top": 0.167,
+                  "bottom": 0.808,
+                  "coverage": 0.168,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              }
+            ]
+          },
+          {
+            "still": "C_f045.png",
+            "size": [
+              1080,
+              1920
+            ],
+            "boxes": [
+              {
+                "id": "kicker",
+                "kind": "kicker",
+                "text": "TECH & ENGINEERING",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.001,
+                  "right": 0.33,
+                  "top": 0.25,
+                  "bottom": 0.7,
+                  "coverage": 0.061,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-0",
+                "kind": "headline",
+                "text": "1995 vs 2026",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.011,
+                  "right": 0.714,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.203,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-1",
+                "kind": "headline",
+                "text": "THREE STEPS",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.001,
+                  "right": 0.715,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.231,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-2",
+                "kind": "headline",
+                "text": "50x FASTER",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.008,
+                  "right": 0.637,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.197,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "caption-0",
+                "kind": "caption",
+                "text": "billion decisions every second",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.005,
+                  "right": 0.952,
+                  "top": 0.167,
+                  "bottom": 0.91,
+                  "coverage": 0.272,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "A",
+        "name": "Curiosity shock",
+        "hook": "Your CPU makes 5 BILLION decisions before you blink.",
+        "hook_spoken": "Your CPU makes five billion decisions before you blink.",
+        "hook_words": 9,
+        "cut_seconds": 1.8,
+        "shots": 8,
+        "script_words": 41,
+        "score": {
+          "contrast": 1.0,
+          "clipping": 1.0,
+          "punch": 0.0,
+          "audio_fit": 1.0,
+          "total": 0.76
+        },
+        "raw": {
+          "script_opens_with_hook": true,
+          "worst_contrast": 20.25,
+          "mean_contrast": 20.25,
+          "clipped_boxes": [],
+          "layout_overflows": [],
+          "estimated_voice_s": 16.25,
+          "audio_fit_note": "inside the window",
+          "hook_opens_with": "your"
+        },
+        "stills": [
+          {
+            "still": "A_f000.png",
+            "size": [
+              1080,
+              1920
+            ],
+            "boxes": [
+              {
+                "id": "kicker",
+                "kind": "kicker",
+                "text": "TECH & ENGINEERING",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.001,
+                  "right": 0.33,
+                  "top": 0.25,
+                  "bottom": 0.7,
+                  "coverage": 0.061,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-0",
+                "kind": "headline",
+                "text": "YOUR CPU",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.0,
+                  "right": 0.545,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.165,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-1",
+                "kind": "headline",
+                "text": "MAKES 5",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.009,
+                  "right": 0.47,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.152,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-2",
+                "kind": "headline",
+                "text": "BILLION",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.009,
+                  "right": 0.418,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.141,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "caption-0",
+                "kind": "caption",
+                "text": "billion decisions every second",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.005,
+                  "right": 0.931,
+                  "top": 0.167,
+                  "bottom": 0.808,
+                  "coverage": 0.168,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              }
+            ]
+          },
+          {
+            "still": "A_f045.png",
+            "size": [
+              1080,
+              1920
+            ],
+            "boxes": [
+              {
+                "id": "kicker",
+                "kind": "kicker",
+                "text": "TECH & ENGINEERING",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.001,
+                  "right": 0.33,
+                  "top": 0.25,
+                  "bottom": 0.7,
+                  "coverage": 0.061,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-0",
+                "kind": "headline",
+                "text": "YOUR CPU",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.0,
+                  "right": 0.545,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.165,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-1",
+                "kind": "headline",
+                "text": "MAKES 5",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.009,
+                  "right": 0.47,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.152,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "headline-2",
+                "kind": "headline",
+                "text": "BILLION",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.009,
+                  "right": 0.418,
+                  "top": 0.229,
+                  "bottom": 0.938,
+                  "coverage": 0.141,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              },
+              {
+                "id": "caption-0",
+                "kind": "caption",
+                "text": "billion decisions every second",
+                "contrast": 20.25,
+                "ink": {
+                  "left": 0.005,
+                  "right": 0.952,
+                  "top": 0.167,
+                  "bottom": 0.91,
+                  "coverage": 0.272,
+                  "touching": []
+                },
+                "offscreen": false,
+                "touching": [],
+                "has_text": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "unscored": [],
+    "winner": "B"
+  },
+  "note": "Provisional: recorded from a layout-only scoring pass before a browser was available. CI re-runs the arena with real stills and overwrites this."
+}

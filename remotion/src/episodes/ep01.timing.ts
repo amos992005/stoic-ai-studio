@@ -6,14 +6,14 @@
  * measured, so the cuts follow the narration rather than the clock.
  */
 
-export const VOICE_SECONDS = 16.632;
-export const WORD_COUNT = 45;
+export const VOICE_SECONDS = 16.800;
+export const WORD_COUNT = 0;
 
 export const EPISODE_SCENES = {
-  hook: { from: 0, duration: 98 },
-  clock: { from: 98, duration: 151 },
-  pipeline: { from: 249, duration: 150 },
-  outro: { from: 399, duration: 141 },
+  hook: { from: 0, duration: 106 },
+  clock: { from: 106, duration: 146 },
+  pipeline: { from: 252, duration: 151 },
+  outro: { from: 403, duration: 137 },
 } as const;
 
 export type EpisodeSceneName = keyof typeof EPISODE_SCENES;
