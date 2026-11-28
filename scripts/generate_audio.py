@@ -520,6 +520,14 @@ def _synthesise_once(
     return written, words
 
 
+def _rate_percent(rate: str) -> float:
+    """``"+10%"`` -> ``10.0``. edge-tts only accepts a signed percentage."""
+    try:
+        return float(rate.strip().rstrip("%"))
+    except (AttributeError, ValueError):
+        return 0.0
+
+
 def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]:
     """
     Synthesise the episode voiceover, fitting it to the target length.
@@ -562,57 +570,102 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
             f"— regenerating")
 
     attempts: List[Dict[str, Any]] = []
-    best: Optional[Dict[str, Any]] = None
 
-    def take(voice: str, rate: str) -> Optional[Tuple[int, List[Dict[str, Any]]]]:
+    def take(voice: str, rate: str) -> Tuple[Optional[Dict[str, Any]], bool]:
         """
-        One synthesis attempt, or ``None`` if this voice refuses.
+        One synthesis attempt.
 
-        The loop is written against "refuses" rather than "raised" because the
-        failure mode is not an error: the endpoint ends the turn with no audio
-        and edge-tts calls it NoAudioReceived.
+        Returns ``(attempt, refused)``. "Refused" is separate from "raised"
+        because the failure mode is not an error: the endpoint ends the turn
+        with no audio and edge-tts reports NoAudioReceived.
         """
         log(f"requesting {voice} @ {rate} ({len(text.split())} words) …")
         try:
-            return synthesise(text, voice, rate, VOICE_FILE)
+            written, words = synthesise(text, voice, rate, VOICE_FILE)
         except SystemExit:
             raise
         except Exception as exc:  # auth, protocol change, withdrawn voice
             log(f"  {voice} refused: {type(exc).__name__}: {exc}")
-            return None
+            return None, True
 
+        seconds = _probe_seconds(VOICE_FILE)
+        if seconds == 0.0:
+            # No ffprobe: fall back to the last word's end, which is the best
+            # available estimate of how long the speech runs.
+            seconds = words[-1]["endMs"] / 1000.0
+            log("no ffprobe — using the last word boundary as the duration")
+
+        attempt = {"voice": voice, "rate": rate, "seconds": round(seconds, 3),
+                   "words": len(words), "bytes": written,
+                   "words_list": words, "rate_num": _rate_percent(rate)}
+        attempts.append(attempt)
+        log(f"  -> {seconds:.2f}s, {len(words)} words "
+            f"(target {target:.1f}s, window {low:.1f}-{high:.1f}s)")
+        return attempt, False
+
+    def extrapolate(takes: List[Dict[str, Any]], goal: float) -> str:
+        """
+        The rate that should hit ``goal`` seconds, from what has been measured.
+
+        Delivery is close to linear in the rate — measured on this service, Guy
+        reads this script in 24.286 s at +0%, 22.916 s at +6% and 20.589 s at
+        +18% — so ``(natural + 100) * measured / goal - 100`` lands within a
+        few percent in one step. Averaging the takes cancels the per-request
+        jitter, which is around ±100 ms.
+        """
+        natural = sum(a["rate_num"] for a in takes) / len(takes)
+        measured = sum(a["seconds"] for a in takes) / len(takes)
+        return f"{int(round((natural + 100) * measured / goal - 100)):+d}%"
+
+    def search(voice: str) -> Tuple[Optional[Dict[str, Any]], bool]:
+        """
+        Fit one voice to the window. Returns (best take, voice refused).
+
+        The sweep is fastest-first, so the planner's candidates bound the walk
+        and the extrapolation lands the shot in between. If the fastest
+        candidate is still too slow, the voice simply cannot read this script
+        inside the window — slowing it down further, which is what a naive
+        "the ratio says -85%" would do, makes the problem worse.
+        """
+        takes: List[Dict[str, Any]] = []
+        for rate in candidates:
+            attempt, refused = take(voice, rate)
+            if refused:
+                return (min(takes, key=lambda a: abs(a["seconds"] - target))
+                        if takes else None), True
+            takes.append(attempt)
+            if low <= attempt["seconds"] <= high:
+                return attempt, False
+            if attempt["seconds"] < low:
+                break
+
+        fastest = min(takes, key=lambda a: a["seconds"])
+        if fastest["seconds"] < low:
+            log(f"  {voice} reads this script in {fastest['seconds']:.2f}s at best, "
+                f"still inside the {high:.1f}s ceiling — usable")
+            return fastest, False
+        predicted = extrapolate(takes, target)
+        if predicted in {a["rate"] for a in takes}:
+            return fastest, False
+        log(f"  extrapolating {predicted} from "
+            f"{fastest['seconds']:.2f}s at {fastest['rate']} to reach {target:.1f}s")
+        attempt, refused = take(voice, predicted)
+        if refused:
+            return fastest, False
+        return attempt, False
+
+    spoken_by: Optional[str] = None
+    best: Optional[Dict[str, Any]] = None
     for index, voice in enumerate(voices):
         if index:
-            log(f"{voices[0]} would not speak with word boundaries — trying {voice}")
-        spoke = False
-        for rate in candidates:
-            result = take(voice, rate)
-            if result is None:
-                break
-            spoke = True
-            written, words = result
-
-            seconds = _probe_seconds(VOICE_FILE)
-            if seconds == 0.0:
-                # No ffprobe: fall back to the last word's end, which is the
-                # best available estimate of how long the speech runs.
-                seconds = words[-1]["endMs"] / 1000.0
-                log("no ffprobe — using the last word boundary as the duration")
-
-            attempts.append({"voice": voice, "rate": rate,
-                             "seconds": round(seconds, 3),
-                             "words": len(words), "bytes": written})
-            log(f"  -> {seconds:.2f}s, {len(words)} words "
-                f"(target {target:.1f}s, window {low:.1f}-{high:.1f}s)")
-
-            score = abs(seconds - target)
-            if best is None or score < best["score"]:
-                best = {"score": score, "voice": voice, "rate": rate,
-                        "seconds": seconds, "words": words, "bytes": written}
-            if low <= seconds <= high:
-                break
-        if spoke:
-            break
+            log(f"{voices[0]} would not produce word timings — trying {voice}")
+        result, refused = search(voice)
+        if refused and result is None:
+            continue
+        if result is None:
+            continue
+        spoken_by, best = voice, result
+        break
 
     if best is None:
         raise SystemExit(
@@ -620,46 +673,18 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
             f"{', '.join(voices)} either failed or refused word-level timings\n"
             f"[audio] {VOICE_HINT}")
 
-    # Adaptive fallback: if every candidate came back short, slow the voice
-    # down by the ratio needed to hit the target and try once more. Measured
-    # delivery is close to linear in the rate, so one correction usually
-    # suffices; the loop is bounded so a bad model cannot spin.
-    for _ in range(2):
-        if low <= best["seconds"] <= high or best["seconds"] <= target:
-            break
-        current = int(best["rate"].rstrip("%"))
-        ratio = target / best["seconds"]
-        # rate is a percentage speed change: slower voice = longer speech.
-        correction = current * ratio - 100
-        rate = f"{int(round(correction)):+d}%"
-        if rate in [a["rate"] for a in attempts]:
-            break
-        log(f"closest take is {best['seconds']:.2f}s; retrying at {rate} to "
-            f"reach {target:.1f}s")
-        result = take(best["voice"], rate)
-        if result is None:
-            break
-        written, words = result
-        seconds = _probe_seconds(VOICE_FILE) or words[-1]["endMs"] / 1000.0
-        attempts.append({"voice": best["voice"], "rate": rate,
-                         "seconds": round(seconds, 3),
-                         "words": len(words), "bytes": written})
-        log(f"  -> {seconds:.2f}s")
-        if abs(seconds - target) < abs(best["seconds"] - target):
-            best = {"score": abs(seconds - target), "voice": best["voice"],
-                    "rate": rate, "seconds": seconds, "words": words,
-                    "bytes": written}
-
-    # Re-synthesise the winner if it was not the last take written to disk.
-    if best["rate"] != attempts[-1]["rate"] or best["voice"] != attempts[-1]["voice"]:
+    # The winner is usually not the last take written to disk, and the file on
+    # disk is what the renderer plays and what the captions must describe — so
+    # re-synthesise it rather than trusting an earlier attempt.
+    last = attempts[-1]
+    if best["rate"] != last["rate"] or best["voice"] != last["voice"]:
         log(f"best take is {best['voice']} @ {best['rate']} "
             f"({best['seconds']:.2f}s) — re-synthesising it to disk")
-        result = take(best["voice"], best["rate"])
-        if result is not None:
-            written, words = result
-            best["words"], best["bytes"] = words, written
-            best["seconds"] = (_probe_seconds(VOICE_FILE)
-                               or words[-1]["endMs"] / 1000.0)
+        result, refused = take(best["voice"], best["rate"])
+        if result is not None and not refused:
+            best["words_list"] = result["words_list"]
+            best["bytes"] = result["bytes"]
+            best["seconds"] = result["seconds"]
 
     seconds = float(best["seconds"])
     log(f"kept {best['voice']} @ {best['rate']}: {seconds:.2f}s, "
@@ -679,7 +704,7 @@ def build_voiceover(plan: Dict[str, Any], force: bool = False) -> Dict[str, Any]
 
     return {"voice": best["voice"], "seconds": round(seconds, 3),
             "reused": False, "text": text, "rate": best["rate"],
-            "words": best["words"], "attempts": attempts,
+            "words": best["words_list"], "attempts": attempts,
             "bytes": best["bytes"]}
 
 

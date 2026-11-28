@@ -76,9 +76,11 @@ EPISODES: Dict[str, Dict[str, Any]] = {
         "voice_window_s": (15.9, 17.6),
         "target_voice_s": 16.8,
         # Speeding the voice up makes it *shorter*; slowing it down makes it
-        # longer. The list spans both directions so the fitter can always reach
-        # the window, and starts at the rate that measured closest.
-        "rate_candidates": ["+10%", "+6%", "+14%", "+2%", "+18%", "+0%", "-4%"],
+        # longer. These bound the search, fastest first: GuysNeural measured
+        # 24.29 s at +0% for this script, so the window (15.9-17.6 s) needs
+        # roughly +38%, and the sweep is there to find it without guessing.
+        # Do not "fix" a slow voice by going negative — that lengthens it.
+        "rate_candidates": ["+45%", "+35%", "+25%", "+15%", "+5%", "-5%"],
         #: Where each scene starts, as a fraction of the *voice* duration, so
         #: the visuals stay locked to what is being said even when the voice
         #: comes back a second long or short.

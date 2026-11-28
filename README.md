@@ -43,11 +43,25 @@ the beat map, the target voice length and the viewport. Because it *generates*
 the pipeline's expectations cannot drift apart — the last render fails loudly
 if they do.
 
-**Voice fitting.** The reel is a fixed 18 s; the voice has to fill 16–17 s of
-it or the ending is dead air. `generate_audio.py` synthesises at the first rate
-candidate, measures the result, and either accepts it, tries the next
-candidate, or computes the exact rate needed and retries — then re-synthesises
-the winner so the file on disk matches the captions exactly.
+**Voice fitting.** Two things get fitted, and the order matters.
+
+First the *voice*: Andrew Multilingual reads this script happily at sentence
+boundaries and returns an empty turn at word boundaries — 15 KB of audio versus
+zero — so a voice that will not emit per-word metadata is swapped for one that
+will (Guy, then Aria). Downgrading to sentence boundaries would "work" and cost
+the captions, which are the reason this pipeline exists. `scripts/tts_doctor.py`
+is how that was found: it probes five request shapes and tables which ones
+return audio.
+
+Then the *rate*: the reel is a fixed 18 s, so the voice has to fill 16–17 s of
+it or the ending is dead air. Guys Natural pace is ~24.3 s for this script, so
+it needs roughly +38%. The fitter sweeps rate candidates fastest-first, and
+when none lands in the window it extrapolates from the takes it has —
+delivery is linear in the rate, so `(natural + 100) × measured / target − 100`
+hits within a few percent in one shot. It never slows a too-slow voice down:
+if the fastest take is still too slow, that voice cannot read this script in
+time and the next one is tried. The winner is re-synthesised at the end, so the
+file on disk is the file the captions describe.
 
 **Captions.** edge-tts is asked for `boundary="WordBoundary"`, which makes it
 emit one event per spoken word with a 100 ns-tick offset and duration.
@@ -79,6 +93,7 @@ remotion/
 scripts/
   episodes.py                the episode plan + timing maths + TS generation
   generate_audio.py          voiceover, captions, music, SFX
+  tts_doctor.py              probe the speech endpoint when synthesis fails
   check_reel.py              ffprobe + caption + source gates
   render_setup.sh            npm ci + Chrome Headless Shell + typecheck
 ```
