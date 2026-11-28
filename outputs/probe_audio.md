@@ -1,19 +1,16 @@
 # audio probe
 
 ## remotion/public/voiceover.mp3
--rw------- 1 runner runner 99792 Nov 28 22:25 remotion/public/voiceover.mp3
-format_name=mp3
-duration=16.632000
-bit_rate=48000
+MISSING
 
 ## remotion/public/bg_music.wav
--rw-r--r-- 1 runner runner 1728044 Nov 28 22:24 remotion/public/bg_music.wav
+-rw-r--r-- 1 runner runner 1728044 Nov 28 23:07 remotion/public/bg_music.wav
 format_name=wav
 duration=18.000000
 bit_rate=768019
 
 ## remotion/public/captions.json
--rw-r--r-- 1 runner runner 3119 Nov 28 22:25 remotion/public/captions.json
+-rw-r--r-- 1 runner runner 3119 Nov 28 23:07 remotion/public/captions.json
 [
   {
     "text": "How",
@@ -50,28 +47,28 @@ bit_rate=768019
 
 ## manifest
 {
-  "status": "complete",
+  "status": "sfx-only",
   "episode": "ep01",
   "title": "5 Billion Decisions Per Second",
   "voice": "en-US-AndrewMultilingualNeural",
-  "text": "How does a chip make five billion decisions every second? A clock ticks five billion times. Each tick: fetch the instruction, decode what it means, execute it. Fetch. Decode. Execute. Not magic, just timing. That is five gigahertz. Follow for how the world actually works.",
-  "voice_seconds": 16.632,
+  "text": "Inside a five gigahertz silicon brain. Five billion clock ticks every second, each one doing work. Each tick: fetch the instruction, decode what it means, execute it. Fetch. Decode. Execute. Not magic, just timing. Follow for how the world actually works.",
+  "voice_seconds": 16.8,
   "scenes": {
     "hook": {
       "from": 0,
-      "duration": 98
+      "duration": 106
     },
     "clock": {
-      "from": 98,
-      "duration": 151
+      "from": 106,
+      "duration": 146
     },
     "pipeline": {
-      "from": 249,
-      "duration": 150
+      "from": 252,
+      "duration": 151
     },
     "outro": {
-      "from": 399,
-      "duration": 141
+      "from": 403,
+      "duration": 137
     }
   },
   "artefacts": {
@@ -80,6 +77,7 @@ bit_rate=768019
       "file": "bg_music.wav",
       "seconds": 18.0,
       "role": "ambient bed under the voiceover at 0.12",
+      "bpm": 128.0,
       "peak": 0.52,
       "clipped_samples": 0
     },
@@ -91,29 +89,6 @@ bit_rate=768019
       "file": "pop.wav",
       "scene": "clock/pipeline"
     },
-    "voiceover": {
-      "voice": "en-US-AndrewMultilingualNeural",
-      "seconds": 16.632,
-      "reused": false,
-      "text": "How does a chip make five billion decisions every second? A clock ticks five billion times. Each tick: fetch the instruction, decode what it means, execute it. Fetch. Decode. Execute. Not magic, just timing. That is five gigahertz. Follow for how the world actually works.",
-      "rate": "+19%",
-      "attempts": [
-        {
-          "voice": "en-US-AndrewMultilingualNeural",
-          "rate": "+45%",
-          "seconds": 13.776,
-          "words": 45,
-          "bytes": 82656,
-          "words_list": [
-            {
-              "text": "How",
-              "startMs": 69,
-              "endMs": 103
-            },
-            {
-              "text": "does",
-              "startMs": 103,
-              "endMs": 181
-            },
-            {
-              "text": 
+    "voiceover": null
+  }
+}

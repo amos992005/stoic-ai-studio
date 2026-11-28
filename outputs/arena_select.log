@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/runner/work/stoic-ai-studio/stoic-ai-studio/scripts/arena_select.py", line 61, in <module>
+    from PIL import Image  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'PIL'

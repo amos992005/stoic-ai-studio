@@ -148,17 +148,17 @@
 ```
       handler_name    : SoundHandler
       vendor_id       : [0][0][0][0]
-[Parsed_volumedetect_0 @ 0x703654002000] n_samples: 1728512
-[Parsed_volumedetect_0 @ 0x703654002000] mean_volume: -24.5 dB
-[Parsed_volumedetect_0 @ 0x703654002000] max_volume: -5.1 dB
-[Parsed_volumedetect_0 @ 0x703654002000] histogram_5db: 24
-[Parsed_volumedetect_0 @ 0x703654002000] histogram_6db: 102
-[Parsed_volumedetect_0 @ 0x703654002000] histogram_7db: 304
-[Parsed_volumedetect_0 @ 0x703654002000] histogram_8db: 1016
-[Parsed_volumedetect_0 @ 0x703654002000] histogram_9db: 1872
-[out#0/null @ 0x5af7dcbf78c0] video:0KiB audio:3376KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
-size=N/A time=00:00:18.00 bitrate=N/A speed= 771x elapsed=0:00:00.02    
+[Parsed_volumedetect_0 @ 0x7f8bd8002000] n_samples: 1728512
+[Parsed_volumedetect_0 @ 0x7f8bd8002000] mean_volume: -24.5 dB
+[Parsed_volumedetect_0 @ 0x7f8bd8002000] max_volume: -5.1 dB
+[Parsed_volumedetect_0 @ 0x7f8bd8002000] histogram_5db: 24
+[Parsed_volumedetect_0 @ 0x7f8bd8002000] histogram_6db: 102
+[Parsed_volumedetect_0 @ 0x7f8bd8002000] histogram_7db: 304
+[Parsed_volumedetect_0 @ 0x7f8bd8002000] histogram_8db: 1016
+[Parsed_volumedetect_0 @ 0x7f8bd8002000] histogram_9db: 1872
+[out#0/null @ 0x594b37bda8c0] video:0KiB audio:3376KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+size=N/A time=00:00:18.00 bitrate=N/A speed= 955x elapsed=0:00:00.01    
 ```
 
 ## size
--rw-r--r-- 1 runner runner 4864402 Nov 28 22:26 outputs/ep01_cpu_clock.mp4
+-rw-r--r-- 1 runner runner 4864402 Nov 28 23:07 outputs/ep01_cpu_clock.mp4
